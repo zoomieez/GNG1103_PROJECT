@@ -65,6 +65,7 @@ public class SatelliteController : MonoBehaviour
     private bool previousAButton = false;
 
     private Vector3 earthCenter;
+    public Vector3 EarthCenter => earthCenter;
     private float orbitAngle = 0f;
     private float cameraYaw = 0f;
     private float cameraPitch = 15f;

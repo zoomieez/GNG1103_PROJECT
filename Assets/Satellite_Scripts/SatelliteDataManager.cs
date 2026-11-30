@@ -25,6 +25,8 @@ public class SatelliteDataManager : MonoBehaviour
     [Header("File Playback")]
     public string fileName = "sample_vr_frames.ndjson";
     public float playbackDuration = 420f;
+    [Range(0.25f, 4f)]
+    public float playbackSpeed = 1f;
 
     [Header("TCP Settings")]
     public string tcpHost = "127.0.0.1";
@@ -232,9 +234,13 @@ public class SatelliteDataManager : MonoBehaviour
 
             if (!isHello)
             {
-                yield return new WaitForSecondsRealtime(
-                    interval
-                );
+                float elapsed = 0f;
+                while (elapsed < interval)
+                {
+                    yield return null;
+                    elapsed += Time.unscaledDeltaTime *
+                        Mathf.Clamp(playbackSpeed, 0.25f, 4f);
+                }
             }
         }
 

@@ -31,6 +31,23 @@ public class SatelliteGhostTrail : MonoBehaviour
     private List<Snapshot> history =
         new List<Snapshot>();
 
+    private readonly Stack<Snapshot> snapshotPool = new Stack<Snapshot>();
+
+    public bool GhostVisible => enabled;
+
+    public void SetGhostVisible(bool visible)
+    {
+        enabled = visible;
+    }
+
+    void OnDisable()
+    {
+        if (ghost != null) ghost.SetActive(false);
+        foreach (Snapshot snapshot in history) snapshotPool.Push(snapshot);
+        history.Clear();
+        nextRecordTime = 0f;
+    }
+
     private class Snapshot
     {
         public float time;
@@ -168,13 +185,16 @@ public class SatelliteGhostTrail : MonoBehaviour
     {
         int count = originalParts.Count;
 
-        Snapshot snapshot = new Snapshot();
+        Snapshot snapshot = snapshotPool.Count > 0 ? snapshotPool.Pop() : new Snapshot();
 
         snapshot.time = Time.time;
 
-        snapshot.positions = new Vector3[count];
-        snapshot.rotations = new Quaternion[count];
-        snapshot.scales = new Vector3[count];
+        if (snapshot.positions == null || snapshot.positions.Length != count)
+        {
+            snapshot.positions = new Vector3[count];
+            snapshot.rotations = new Quaternion[count];
+            snapshot.scales = new Vector3[count];
+        }
 
         for (int i = 0; i < count; i++)
         {
@@ -208,11 +228,12 @@ public class SatelliteGhostTrail : MonoBehaviour
             Time.time - Mathf.Max(0f, delaySeconds);
 
         float retentionTime =
-            Mathf.Max(10f, delaySeconds + 1f);
+            Mathf.Max(4f, delaySeconds + 1f);
 
         while (history.Count > 2 &&
                history[1].time < Time.time - retentionTime)
         {
+            snapshotPool.Push(history[0]);
             history.RemoveAt(0);
         }
 

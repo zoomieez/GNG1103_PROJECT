@@ -1,11 +1,14 @@
 using UnityEngine;
 
+[DefaultExecutionOrder(400)]
 public class SatelliteGroundTrack : MonoBehaviour
 {
     [Header("References")]
     public Transform satellite;
     public Transform earth;
     public Texture2D earthMap;
+    public SatelliteDataManager dataManager;
+    public SatelliteController satelliteController;
 
     [Header("Map Settings")]
     public float mapWidth = 500f;
@@ -24,7 +27,20 @@ public class SatelliteGroundTrack : MonoBehaviour
     public bool invertLongitude = false;
     public bool invertLatitude = false;
 
-    [Header("Live Coordinates (Debug Only)")]
+    [Header("Runtime Diagnostics")]
+    public bool hasGroundTrackData;
+    public bool isStale;
+    public bool playbackComplete;
+    public float telemetryLatitude;
+    public float telemetryLongitude;
+    public float latitudeError;
+    public float longitudeError;
+    public float groundTrackError;
+    public float missionTimeDifference;
+    public float renderedLatitude;
+    public float renderedLongitude;
+
+    [Header("Map Coordinates")]
     public float latitude;
     public float longitude;
 
@@ -96,37 +112,74 @@ public class SatelliteGroundTrack : MonoBehaviour
 
     void LateUpdate()
     {
-        if (satellite == null || earth == null)
+        if (satellite == null || earth == null ||
+            dataManager == null || satelliteController == null)
             return;
 
-        Vector3 direction =
-            earth.InverseTransformDirection(
-                satellite.position - earth.position
-            ).normalized;
+        isStale = dataManager.isStale;
+        playbackComplete = dataManager.playbackFinished;
 
-        latitude = Mathf.Asin(
-            Mathf.Clamp(direction.y, -1f, 1f)
-        ) * Mathf.Rad2Deg;
+        if (dataManager.LatestFrame == null ||
+            !satelliteController.hasTelemetry || isStale)
+            return;
 
-        longitude = Mathf.Atan2(
-            direction.z,
-            direction.x
-        ) * Mathf.Rad2Deg;
+        Vector3 direction = earth.InverseTransformDirection(
+            satellite.position - earth.position).normalized;
 
-        if (invertLatitude)
-            latitude = -latitude;
+        renderedLatitude = Mathf.Asin(
+            Mathf.Clamp(direction.y, -1f, 1f)) * Mathf.Rad2Deg;
+        renderedLongitude = Mathf.Atan2(direction.z, direction.x)
+            * Mathf.Rad2Deg;
 
-        if (invertLongitude)
-            longitude = -longitude;
+        // Keep the existing map calibration for the rendered coordinates.
+        latitude = invertLatitude ? -renderedLatitude : renderedLatitude;
+        longitude = invertLongitude ? -renderedLongitude : renderedLongitude;
+        longitude = Mathf.Repeat(longitude + longitudeOffset + 180f, 360f) - 180f;
 
-        longitude += longitudeOffset;
+        telemetryLatitude = dataManager.latitude;
+        telemetryLongitude = dataManager.longitude;
+        latitudeError = Mathf.Abs(renderedLatitude - telemetryLatitude);
+        longitudeError = Mathf.Abs(Mathf.DeltaAngle(renderedLongitude, telemetryLongitude));
 
-        longitude = Mathf.Repeat(
-            longitude + 180f, 360f
-        ) - 180f;
+        float lat1 = renderedLatitude * Mathf.Deg2Rad;
+        float lat2 = telemetryLatitude * Mathf.Deg2Rad;
+        float dLat = (telemetryLatitude - renderedLatitude) * Mathf.Deg2Rad;
+        float dLon = Mathf.DeltaAngle(renderedLongitude, telemetryLongitude) * Mathf.Deg2Rad;
+        float h = Mathf.Pow(Mathf.Sin(dLat / 2f), 2f) +
+            Mathf.Cos(lat1) * Mathf.Cos(lat2) * Mathf.Pow(Mathf.Sin(dLon / 2f), 2f);
+        groundTrackError = 2f * Mathf.Asin(Mathf.Sqrt(Mathf.Clamp01(h))) * Mathf.Rad2Deg;
+        missionTimeDifference = (float)dataManager.LatestFrame["met_s"] -
+            satelliteController.renderedMissionTime;
+        hasGroundTrackData = true;
     }
 
     void OnGUI()
+    {
+        Color oldColor = GUI.color;
+        Color oldContentColor = GUI.contentColor;
+        Color oldBackgroundColor = GUI.backgroundColor;
+        bool oldEnabled = GUI.enabled;
+        int oldDepth = GUI.depth;
+        Matrix4x4 oldMatrix = GUI.matrix;
+        try
+        {
+            GUI.color = Color.white;
+            GUI.contentColor = Color.white;
+            GUI.backgroundColor = Color.white;
+            DrawMap();
+        }
+        finally
+        {
+            GUI.color = oldColor;
+            GUI.contentColor = oldContentColor;
+            GUI.backgroundColor = oldBackgroundColor;
+            GUI.enabled = oldEnabled;
+            GUI.depth = oldDepth;
+            GUI.matrix = oldMatrix;
+        }
+    }
+
+    void DrawMap()
     {
         if (satellite == null ||
             earth == null ||
@@ -164,6 +217,14 @@ public class SatelliteGroundTrack : MonoBehaviour
             mapWidth,
             mapHeight
         );
+
+        if (!hasGroundTrackData)
+        {
+            GUI.Box(mapRect, "WAITING FOR GROUND TRACK DATA");
+            if (GUI.Button(new Rect(x + mapWidth - 29f, y + 5f, 24f, 24f), "-"))
+                minimized = true;
+            return;
+        }
 
         // Convert geographic coordinates
         // into texture coordinates
