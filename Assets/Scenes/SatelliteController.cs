@@ -1,8 +1,31 @@
 using UnityEngine;
 using UnityEngine.XR;
+using Newtonsoft.Json.Linq;
 
 public class SatelliteController : MonoBehaviour
 {
+    [Header("Telemetry Movement")]
+    public bool useTelemetry = true;
+    public SatelliteDataManager dataManager;
+    public Vector3 modelRotationOffset = Vector3.zero;
+    public float initialBlendSeconds = 0.37f;
+    public float earthRadiusOverride = 0f;
+
+    [Header("Telemetry Diagnostics")]
+    public float earthRadiusUnits;
+    public float unitsPerKm;
+    public float attitudeErrorDegrees;
+    public float latestFrameDifferenceDegrees;
+    public float renderedMissionTime;
+    public float renderedAltitudeKm;
+    public bool hasTelemetry;
+
+    private int appliedSequence = -1;
+    private float blendStart, blendDuration, previousArrival;
+    private float startMet, targetMet, physicalEarthRadius;
+    private Vector3 startPosition, targetPosition;
+    private Quaternion startRotation, targetRotation;
+
     [Header("Orbital Movement")]
     public float orbitRadius = 11000f;
     public float orbitSpeed = 2f;
@@ -97,7 +120,17 @@ public class SatelliteController : MonoBehaviour
 
         satelliteCamera.farClipPlane = 100000f;
 
-        UpdateOrbitPosition();
+        earthRadiusUnits = earthRadiusOverride > 0f
+            ? earthRadiusOverride
+            : Mathf.Max(bounds.extents.x, bounds.extents.y, bounds.extents.z);
+
+        if (useTelemetry)
+        {
+            if (dataManager == null || earthRadiusUnits <= 0f)
+                Debug.LogError("Assign Data Manager and verify Earth radius.");
+        }
+        else
+            UpdateOrbitPosition();
 
         lastSatellitePosition = transform.position;
 
@@ -106,50 +139,56 @@ public class SatelliteController : MonoBehaviour
 
     void Update()
     {
-        // Orbital speed controls
-        if (Input.GetKeyDown(KeyCode.UpArrow))
+        if (useTelemetry)
+            UpdateTelemetryMovement();
+        else
         {
-            orbitSpeed = Mathf.Min(
-                orbitSpeed + speedStep,
-                maxSpeed
+            // Orbital speed controls
+            if (Input.GetKeyDown(KeyCode.UpArrow))
+            {
+                orbitSpeed = Mathf.Min(
+                    orbitSpeed + speedStep,
+                    maxSpeed
+                );
+            }
+
+            if (Input.GetKeyDown(KeyCode.DownArrow))
+            {
+                orbitSpeed = Mathf.Max(
+                    orbitSpeed - speedStep,
+                    0f
+                );
+            }
+
+            orbitAngle += orbitSpeed * Time.deltaTime;
+            orbitAngle %= 360f;
+
+            UpdateOrbitPosition();
+
+            // Manual debug movement
+            if (allowManualMovement)
+            {
+                Vector3 movement = Vector3.zero;
+
+                if (Input.GetKey(KeyCode.W)) movement.z++;
+                if (Input.GetKey(KeyCode.S)) movement.z--;
+                if (Input.GetKey(KeyCode.A)) movement.x--;
+                if (Input.GetKey(KeyCode.D)) movement.x++;
+                if (Input.GetKey(KeyCode.Q)) movement.y--;
+                if (Input.GetKey(KeyCode.E)) movement.y++;
+
+                transform.position +=
+                    movement.normalized *
+                    moveSpeed * Time.deltaTime;
+            }
+
+            // Satellite rotation
+            transform.Rotate(
+                rotationSpeed * Time.deltaTime,
+                Space.Self
             );
+
         }
-
-        if (Input.GetKeyDown(KeyCode.DownArrow))
-        {
-            orbitSpeed = Mathf.Max(
-                orbitSpeed - speedStep,
-                0f
-            );
-        }
-
-        orbitAngle += orbitSpeed * Time.deltaTime;
-        orbitAngle %= 360f;
-
-        UpdateOrbitPosition();
-
-        // Manual debug movement
-        if (allowManualMovement)
-        {
-            Vector3 movement = Vector3.zero;
-
-            if (Input.GetKey(KeyCode.W)) movement.z++;
-            if (Input.GetKey(KeyCode.S)) movement.z--;
-            if (Input.GetKey(KeyCode.A)) movement.x--;
-            if (Input.GetKey(KeyCode.D)) movement.x++;
-            if (Input.GetKey(KeyCode.Q)) movement.y--;
-            if (Input.GetKey(KeyCode.E)) movement.y++;
-
-            transform.position +=
-                movement.normalized *
-                moveSpeed * Time.deltaTime;
-        }
-
-        // Satellite rotation
-        transform.Rotate(
-            rotationSpeed * Time.deltaTime,
-            Space.Self
-        );
 
         // VR right controller
         InputDevice rightController =
@@ -193,6 +232,73 @@ public class SatelliteController : MonoBehaviour
                 maxPitch
             );
         }
+    }
+
+    // ECI Z-up to Unity Y-up, using the same reflected basis
+    // for the spacecraft body. Quaternion vector part is axial.
+    Vector3 ReadECI(JToken token)
+    {
+        return new Vector3((float)token[0], (float)token[2], (float)token[1]);
+    }
+
+    Quaternion ReadAttitude(JToken q)
+    {
+        return new Quaternion(-(float)q[0], -(float)q[2],
+            -(float)q[1], (float)q[3]).normalized;
+    }
+
+    void UpdateTelemetryMovement()
+    {
+        if (dataManager == null || earthRadiusUnits <= 0f)
+            return;
+
+        JObject frame = dataManager.LatestFrame;
+        if (frame == null) return;
+
+        float now = Time.realtimeSinceStartup;
+        int sequence = (int)frame["seq"];
+        if (sequence != appliedSequence)
+        {
+            physicalEarthRadius = (float)frame.SelectToken("earth.radius_km");
+            unitsPerKm = earthRadiusUnits / physicalEarthRadius;
+            Vector3 nextPosition = earthCenter + unitsPerKm *
+                ReadECI(frame.SelectToken("orbit.pos_eci_km"));
+            Quaternion nextRotation = ReadAttitude(
+                frame.SelectToken("attitude.q_body_to_eci")) *
+                Quaternion.Euler(modelRotationOffset);
+            float nextMet = (float)frame["met_s"];
+
+            // On first frame or after a stale gap, resynchronize directly.
+            if (!hasTelemetry || now - previousArrival > dataManager.staleThreshold)
+            {
+                transform.SetPositionAndRotation(nextPosition, nextRotation);
+                renderedMissionTime = nextMet;
+                hasTelemetry = true;
+            }
+            startPosition = transform.position;
+            startRotation = transform.rotation;
+            startMet = renderedMissionTime;
+            targetPosition = nextPosition;
+            targetRotation = nextRotation;
+            targetMet = nextMet;
+            blendDuration = appliedSequence < 0 ? initialBlendSeconds :
+                Mathf.Clamp(now - previousArrival, 0.01f, dataManager.staleThreshold);
+            blendStart = now;
+            previousArrival = now;
+            appliedSequence = sequence;
+        }
+
+        // No extrapolation: finish the last accepted segment, then hold.
+        float t = dataManager.isStale || dataManager.playbackFinished ? 1f :
+            Mathf.Clamp01((now - blendStart) / Mathf.Max(0.01f, blendDuration));
+        Vector3 referencePosition = Vector3.Lerp(startPosition, targetPosition, t);
+        Quaternion referenceRotation = Quaternion.Slerp(startRotation, targetRotation, t);
+        transform.SetPositionAndRotation(referencePosition, referenceRotation);
+        renderedMissionTime = Mathf.Lerp(startMet, targetMet, t);
+        renderedAltitudeKm = (transform.position - earthCenter).magnitude /
+            unitsPerKm - physicalEarthRadius;
+        attitudeErrorDegrees = Quaternion.Angle(transform.rotation, referenceRotation);
+        latestFrameDifferenceDegrees = Quaternion.Angle(transform.rotation, targetRotation);
     }
 
     void UpdateOrbitPosition()

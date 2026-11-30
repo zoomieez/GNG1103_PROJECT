@@ -999,7 +999,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 410087039}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ad95d6be7e3d89543bab5469d564e2f7, type: 3}
   m_Name: 
@@ -1011,6 +1011,65 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3397386441841749681, guid: 60c93060cab62b042b39b3dc96726f1e, type: 3}
   m_PrefabInstance: {fileID: 1288637690}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &796448677
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 796448678}
+  - component: {fileID: 796448679}
+  m_Layer: 0
+  m_Name: SatelliteEnvironmentManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &796448678
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 796448677}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 56635.85, y: 0.00003, z: -380.7675}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &796448679
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 796448677}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef91b06b8deb26840bae2515d5019f87, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SatelliteEnvironmentController
+  dataManager: {fileID: 2106942018}
+  satelliteController: {fileID: 1683437988}
+  earth: {fileID: 1524927692}
+  sun: {fileID: 1439323016}
+  directionalLight: {fileID: 410087040}
+  earthLongitudeOffset: 0
+  sunDistance: 51000
+  hasEnvironmentData: 0
+  renderedMissionTime: 0
+  earthRotationDegrees: 0
+  sunDirection: {x: 0, y: 0, z: 0}
+  inEclipse: 0
+  sunFraction: 0
+  isStale: 0
+  sunlightStatus: WAITING
 --- !u!1 &807273407
 GameObject:
   m_ObjectHideFlags: 0
@@ -1139,6 +1198,50 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &945591659
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 945591660}
+  - component: {fileID: 945591661}
+  m_Layer: 0
+  m_Name: SatelliteArticulationManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &945591660
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 945591659}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 25341.479, y: 0.00024, z: -4580.8813}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &945591661
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 945591659}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 965079c623f11014a95c2256a115d106, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SatelliteArticulationController
 --- !u!1001 &1288637690
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1424,11 +1527,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SolarPanelDeployment
   leftHinge: {fileID: 795078042}
   rightHinge: {fileID: 356171565}
+  dataManager: {fileID: 2106942018}
+  satelliteController: {fileID: 1683437988}
   wingAudio: {fileID: 1762169215}
   deploymentSpeed: 60
   foldAngle: 90
+  positiveYIsLeft: 1
   telemetry: {fileID: 1643027034}
   allowManualOverride: 0
+  hasDeploymentData: 0
+  renderedMissionTime: 0
+  leftDeployment: 0
+  rightDeployment: 0
+  leftWingState: WAITING
+  rightWingState: WAITING
+  sadaAngleDegrees: 0
+  antennaDeployed: 0
+  antennaState: WAITING
+  isStale: 0
 --- !u!1 &1439323012
 GameObject:
   m_ObjectHideFlags: 0
@@ -2000,6 +2116,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c503fd8f8ec926441be6a78aa1c3fd00, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SatelliteController
+  useTelemetry: 1
+  dataManager: {fileID: 2106942018}
+  modelRotationOffset: {x: 0, y: 0, z: 0}
+  initialBlendSeconds: 0.37
+  earthRadiusOverride: 0
+  earthRadiusUnits: 0
+  unitsPerKm: 0
+  attitudeErrorDegrees: 0
+  latestFrameDifferenceDegrees: 0
+  renderedMissionTime: 0
+  renderedAltitudeKm: 0
+  hasTelemetry: 0
   orbitRadius: 11000
   orbitSpeed: 2
   speedStep: 100
@@ -2033,11 +2161,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SolarPanelDeployment
   leftHinge: {fileID: 795078042}
   rightHinge: {fileID: 356171565}
+  dataManager: {fileID: 2106942018}
+  satelliteController: {fileID: 1683437988}
   wingAudio: {fileID: 0}
   deploymentSpeed: 60
   foldAngle: 90
+  positiveYIsLeft: 1
   telemetry: {fileID: 1643027034}
   allowManualOverride: 0
+  hasDeploymentData: 0
+  renderedMissionTime: 0
+  leftDeployment: 0
+  rightDeployment: 0
+  leftWingState: WAITING
+  rightWingState: WAITING
+  sadaAngleDegrees: 0
+  antennaDeployed: 0
+  antennaState: WAITING
+  isStale: 0
 --- !u!114 &1683437990
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2265,6 +2406,74 @@ MonoBehaviour:
   eclipseAngle: 1.2
   bandWidth: 12
   pathDisplaySeconds: 8
+--- !u!1 &2106942016
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2106942017}
+  - component: {fileID: 2106942018}
+  m_Layer: 0
+  m_Name: SatelliteDataManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2106942017
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2106942016}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 56635.848, y: 0.0001, z: -380.7687}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2106942018
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2106942016}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a42b46a9c63ad1449ed9443e856bb6b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SatelliteDataManager
+  inputMode: 0
+  fileName: sample_vr_frames.ndjson
+  playbackDuration: 420
+  tcpHost: 127.0.0.1
+  tcpPort: 8765
+  webSocketURL: ws://127.0.0.1:8766
+  staleThreshold: 2
+  reconnectDelay: 2
+  quaternionTolerance: 0.01
+  simulateDataLoss: 0
+  logAcceptedFrames: 1
+  dataStatus: WAITING
+  acceptedFrames: 0
+  rejectedFrames: 0
+  droppedFrames: 0
+  lastSequence: -1
+  dataAge: 0
+  isStale: 0
+  playbackFinished: 0
+  lastError: 
+  missionTime: 
+  altitudeKm: 0
+  latitude: 0
+  longitude: 0
 --- !u!1001 &2094232466871607905
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2273,6 +2482,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 3888597849958965967, guid: f2329e570a4501b49a680381683c71df, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 5771842972234938903, guid: f2329e570a4501b49a680381683c71df, type: 3}
       propertyPath: m_Name
       value: EarthHigh
@@ -2343,3 +2556,6 @@ SceneRoots:
   - {fileID: 1487797166}
   - {fileID: 807273410}
   - {fileID: 407892776}
+  - {fileID: 2106942017}
+  - {fileID: 796448678}
+  - {fileID: 945591660}

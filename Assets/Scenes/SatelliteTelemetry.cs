@@ -1,13 +1,17 @@
-
 using UnityEngine;
 using System;
 
+[DefaultExecutionOrder(300)]
 public class SatelliteTelemetry : MonoBehaviour
 {
     [Header("Objects")]
     public Transform satellite;
     public Transform earth;
     public Transform sun;
+
+    [Header("Telemetry References")]
+    public SatelliteDataManager dataManager;
+    public SatelliteController satelliteController;
 
     [Header("Sidebar Settings")]
     public float panelWidth = 400f;
@@ -27,28 +31,60 @@ public class SatelliteTelemetry : MonoBehaviour
     public bool satelliteSunlit = false;
 
     [Header("Position Updates")]
-    public float updateInterval = 1f;
+    public float updateInterval = 0.1f;
+
+    [Header("Warning Settings")]
+    public bool showStaleWarning = true;
+    public bool showCompletionNotice = true;
+
+    [Header("Runtime Diagnostics")]
+    public float altitude;
+    public Vector3 rotation;
+    public float attitudeError;
+    public float missionTime;
+    public bool hasTelemetry;
+    public bool isStale;
+    public bool playbackComplete;
 
     private float earthRadius = 7000f;
     private Vector3 earthCenter;
 
-    private float altitude;
-    private Vector3 rotation;
     private DateTime lastPositionUpdate;
+    private bool hasReceivedUpdate;
+    private long previousAcceptedFrames = 0;
+
     private float nextUpdateTime;
 
     private bool panelOpen = false;
     private float panelX;
     private bool dragging = false;
     private float lastMouseX;
+    private float dragDistance;
+
+    private Vector2 scrollPosition;
 
     private GUIStyle titleStyle;
     private GUIStyle headingStyle;
     private GUIStyle textStyle;
     private GUIStyle tabStyle;
+    private GUIStyle valueStyle;
+    private GUIStyle warningStyle;
+    private GUIStyle warningDetailStyle;
 
-    private Texture2D panelTexture;
-    private Texture2D tabTexture;
+    private Color panelColor =
+        new Color(0.04f, 0.08f, 0.15f, 0.96f);
+
+    private Color tabColor =
+        new Color(0.10f, 0.20f, 0.34f, 0.98f);
+
+    private Color green =
+        new Color(0.35f, 0.90f, 0.60f);
+
+    private Color red =
+        new Color(1f, 0.35f, 0.35f);
+
+    private Color yellow =
+        new Color(1f, 0.80f, 0.35f);
 
     void Start()
     {
@@ -57,10 +93,14 @@ public class SatelliteTelemetry : MonoBehaviour
 
         panelX = -panelWidth;
 
-        if (satellite == null || earth == null)
+        if (satellite == null ||
+            earth == null ||
+            dataManager == null ||
+            satelliteController == null ||
+            solarPanelDeployment == null)
         {
             Debug.LogError(
-                "Assign Satellite and Earth to SatelliteTelemetry!"
+                "SatelliteTelemetry references missing!"
             );
 
             enabled = false;
@@ -68,18 +108,7 @@ public class SatelliteTelemetry : MonoBehaviour
         }
 
         CalculateEarthDimensions();
-
-        panelTexture = MakeTexture(
-            new Color(0.04f, 0.08f, 0.15f, 0.95f)
-        );
-
-        tabTexture = MakeTexture(
-            new Color(0.10f, 0.20f, 0.34f, 0.98f)
-        );
-
         UpdateTelemetry();
-
-        nextUpdateTime = Time.time + updateInterval;
     }
 
     void CalculateEarthDimensions()
@@ -106,33 +135,24 @@ public class SatelliteTelemetry : MonoBehaviour
             }
         }
 
+        earthCenter = found
+            ? bounds.center
+            : earth.position;
+
         if (found)
         {
-            earthCenter = bounds.center;
-
             earthRadius = Mathf.Max(
                 bounds.extents.x,
                 bounds.extents.y,
                 bounds.extents.z
             );
         }
-        else
-        {
-            earthCenter = earth.position;
-        }
     }
 
     void Update()
     {
-        if (Time.time >= nextUpdateTime)
-        {
-            UpdateTelemetry();
-
-            nextUpdateTime =
-                Time.time + updateInterval;
-        }
-
-        float targetX = panelOpen ? 0f : -panelWidth;
+        float targetX =
+            panelOpen ? 0f : -panelWidth;
 
         if (!dragging)
         {
@@ -140,61 +160,92 @@ public class SatelliteTelemetry : MonoBehaviour
                 panelX,
                 targetX,
                 Mathf.Clamp01(
-                    slideSpeed * Time.deltaTime
+                    slideSpeed * Time.unscaledDeltaTime
                 )
             );
         }
     }
 
+    void LateUpdate()
+    {
+        // Monitor connection status every frame.
+        playbackComplete = dataManager.playbackFinished;
+
+        isStale =
+            dataManager.isStale &&
+            !playbackComplete;
+
+        hasTelemetry =
+            satelliteController.hasTelemetry;
+
+        missionNominal =
+            hasTelemetry && !isStale;
+
+        // Only update the timestamp when a new
+        // valid telemetry frame has been accepted.
+        if (dataManager.acceptedFrames >
+            previousAcceptedFrames)
+        {
+            lastPositionUpdate = DateTime.Now;
+            hasReceivedUpdate = true;
+        }
+
+        previousAcceptedFrames =
+            dataManager.acceptedFrames;
+
+        if (Time.unscaledTime >= nextUpdateTime)
+        {
+            UpdateTelemetry();
+
+            nextUpdateTime =
+                Time.unscaledTime + updateInterval;
+        }
+    }
+
     void UpdateTelemetry()
     {
-        if (satellite == null)
-            return;
+        hasTelemetry =
+            satelliteController.hasTelemetry;
 
-        // Calculate altitude
-        float distanceFromCenter =
-            Vector3.Distance(
-                satellite.position,
-                earthCenter
-            );
-
-        altitude = distanceFromCenter - earthRadius;
-
-        // Satellite rotation
-        rotation = satellite.eulerAngles;
-
-        // Check sunlight status
-        if (sun != null)
+        if (hasTelemetry)
         {
-            sunlightConfigured = true;
-            satelliteSunlit = CheckSunlight();
-        }
-        else
-        {
-            sunlightConfigured = false;
-            satelliteSunlit = false;
+            altitude =
+                satelliteController.renderedAltitudeKm;
+
+            missionTime =
+                satelliteController.renderedMissionTime;
+
+            attitudeError =
+                satelliteController.attitudeErrorDegrees;
+
+            rotation = satellite.eulerAngles;
         }
 
-        // Read actual solar panel deployment state
-        if (solarPanelDeployment != null)
+        if (satelliteController.earthRadiusUnits > 0f)
+        {
+            earthRadius =
+                satelliteController.earthRadiusUnits;
+        }
+
+        sunlightConfigured = sun != null;
+
+        satelliteSunlit =
+            sunlightConfigured && CheckSunlight();
+
+        if (solarPanelDeployment.hasDeploymentData)
         {
             solarWingsDeployed =
                 solarPanelDeployment.IsDeployed;
-        }
 
-        // Record last telemetry update
-        lastPositionUpdate = DateTime.Now;
+            antennaDeployed =
+                solarPanelDeployment.antennaDeployed;
+        }
     }
 
     bool CheckSunlight()
     {
-        if (sun == null)
-            return false;
-
         Vector3 start = satellite.position;
-        Vector3 end = sun.position;
-
-        Vector3 direction = end - start;
+        Vector3 direction = sun.position - start;
 
         float distanceToSun = direction.magnitude;
 
@@ -203,13 +254,9 @@ public class SatelliteTelemetry : MonoBehaviour
 
         direction.Normalize();
 
-        // Ray from satellite toward Sun
         Vector3 offset = start - earthCenter;
 
-        float b = Vector3.Dot(
-            offset,
-            direction
-        );
+        float b = Vector3.Dot(offset, direction);
 
         float c =
             Vector3.Dot(offset, offset) -
@@ -217,33 +264,28 @@ public class SatelliteTelemetry : MonoBehaviour
 
         float discriminant = b * b - c;
 
-        // No intersection with Earth
         if (discriminant < 0f)
             return true;
 
-        float sqrtDiscriminant =
-            Mathf.Sqrt(discriminant);
+        float root = Mathf.Sqrt(discriminant);
 
-        float nearIntersection =
-            -b - sqrtDiscriminant;
+        float nearIntersection = -b - root;
+        float farIntersection = -b + root;
 
-        float farIntersection =
-            -b + sqrtDiscriminant;
-
-        // Earth blocks sunlight if intersection
-        // occurs between satellite and Sun
-        bool earthBlocksSun =
+        bool blocked =
             (nearIntersection >= 0f &&
              nearIntersection < distanceToSun) ||
             (farIntersection >= 0f &&
              farIntersection < distanceToSun);
 
-        return !earthBlocksSun;
+        return !blocked;
     }
 
     void OnGUI()
     {
-        if (satellite == null || earth == null)
+        if (dataManager == null ||
+            satelliteController == null ||
+            solarPanelDeployment == null)
             return;
 
         InitializeStyles();
@@ -251,6 +293,29 @@ public class SatelliteTelemetry : MonoBehaviour
         GUI.color = Color.white;
         GUI.contentColor = Color.white;
 
+        DrawSidebar();
+
+        if (isStale && showStaleWarning)
+        {
+            DrawNotification(
+                "WARNING — TELEMETRY STALE",
+                "Holding last valid mission state",
+                red
+            );
+        }
+        else if (playbackComplete &&
+                 showCompletionNotice)
+        {
+            DrawNotification(
+                "MISSION PLAYBACK COMPLETE",
+                "Final mission state retained",
+                green
+            );
+        }
+    }
+
+    void DrawSidebar()
+    {
         float tabWidth = 42f;
         float tabHeight = 120f;
 
@@ -270,13 +335,16 @@ public class SatelliteTelemetry : MonoBehaviour
 
         HandleTabInput(tab);
 
-        // Sidebar background
-        if (panelTexture != null)
-            GUI.DrawTexture(panel, panelTexture);
+        DrawRectangle(panel, panelColor);
+        DrawRectangle(tab, tabColor);
 
-        // Draggable tab
-        if (tabTexture != null)
-            GUI.DrawTexture(tab, tabTexture);
+        if (isStale)
+        {
+            DrawRectangle(
+                new Rect(tab.x, tab.y, 4f, tab.height),
+                red
+            );
+        }
 
         GUI.Label(
             tab,
@@ -284,151 +352,404 @@ public class SatelliteTelemetry : MonoBehaviour
             tabStyle
         );
 
-        // Keep content within sidebar
         GUI.BeginGroup(panel);
 
-        float x = 25f;
-        float y = 30f;
-        float contentWidth = panelWidth - 50f;
+        float x = 20f;
+        float width = panelWidth - 40f;
 
         GUI.Label(
-            new Rect(x, y, contentWidth, 45f),
+            new Rect(x, 20f, width, 40f),
             "SATELLITE MONITOR",
             titleStyle
         );
 
-        y += 75f;
+        string status;
+        Color statusColor;
 
-        // ALTITUDE & ORIENTATION
-        DrawHeading(
-            "ALTITUDE & ORIENTATION",
-            x,
-            ref y,
-            contentWidth
+        if (playbackComplete)
+        {
+            status = "PLAYBACK COMPLETE";
+            statusColor = green;
+        }
+        else if (isStale)
+        {
+            status = "TELEMETRY STALE";
+            statusColor = red;
+        }
+        else if (!hasTelemetry)
+        {
+            status = "WAITING FOR DATA";
+            statusColor = yellow;
+        }
+        else
+        {
+            status = "LIVE TELEMETRY";
+            statusColor = green;
+        }
+
+        valueStyle.normal.textColor = statusColor;
+
+        GUI.Label(
+            new Rect(x, 65f, width, 30f),
+            status,
+            valueStyle
         );
 
-        DrawText(
-            "Altitude: " +
-            altitude.ToString("F1") +
-            " units",
-            x,
-            ref y,
-            contentWidth
+        DrawRectangle(
+            new Rect(x, 105f, width, 1f),
+            new Color(0.3f, 0.4f, 0.55f)
         );
 
-        DrawText(
-            "Rotation X: " +
-            rotation.x.ToString("F1") + "°",
-            x,
-            ref y,
-            contentWidth
+        GUILayout.BeginArea(
+            new Rect(
+                x,
+                120f,
+                width,
+                Mathf.Max(50f, Screen.height - 140f)
+            )
         );
 
-        DrawText(
-            "Rotation Y: " +
-            rotation.y.ToString("F1") + "°",
-            x,
-            ref y,
-            contentWidth
+        scrollPosition =
+            GUILayout.BeginScrollView(scrollPosition);
+
+        DrawHeading("ALTITUDE & ORIENTATION");
+
+        DrawValue(
+            "Altitude",
+            hasTelemetry
+                ? altitude.ToString("F2") + " km"
+                : "--"
         );
 
-        DrawText(
-            "Rotation Z: " +
-            rotation.z.ToString("F1") + "°",
-            x,
-            ref y,
-            contentWidth
+        DrawValue(
+            "Rotation X",
+            hasTelemetry
+                ? rotation.x.ToString("F2") + "°"
+                : "--"
         );
 
-        y += 20f;
-
-        // SATELLITE PANELS
-        DrawHeading(
-            "SATELLITE PANELS",
-            x,
-            ref y,
-            contentWidth
+        DrawValue(
+            "Rotation Y",
+            hasTelemetry
+                ? rotation.y.ToString("F2") + "°"
+                : "--"
         );
 
-        DrawText(
-            "Solar Wings: " +
-            (solarWingsDeployed
-                ? "DEPLOYED"
-                : "STOWED"),
-            x,
-            ref y,
-            contentWidth
+        DrawValue(
+            "Rotation Z",
+            hasTelemetry
+                ? rotation.z.ToString("F2") + "°"
+                : "--"
         );
 
-        DrawText(
-            "Antenna: " +
-            (antennaDeployed
-                ? "DEPLOYED"
-                : "STOWED"),
-            x,
-            ref y,
-            contentWidth
+        DrawValue(
+            "Attitude error",
+            hasTelemetry
+                ? attitudeError.ToString("F3") + "°"
+                : "--",
+            attitudeError > 5f ? red : green
         );
 
-        y += 20f;
+        DrawSeparator();
 
-        // MISSION STATUS
-        DrawHeading(
-            "MISSION STATUS",
-            x,
-            ref y,
-            contentWidth
-        );
+        DrawHeading("SATELLITE COMPONENTS");
 
-        DrawText(
-            "Mission: " +
-            (missionNominal
-                ? "NOMINAL"
-                : "NON-NOMINAL"),
-            x,
-            ref y,
-            contentWidth
+        if (solarPanelDeployment.hasDeploymentData)
+        {
+            DrawWing(
+                "Left solar wing",
+                solarPanelDeployment.leftDeployment
+            );
+
+            DrawValue(
+                "State",
+                solarPanelDeployment.leftWingState
+            );
+
+            GUILayout.Space(8f);
+
+            DrawWing(
+                "Right solar wing",
+                solarPanelDeployment.rightDeployment
+            );
+
+            DrawValue(
+                "State",
+                solarPanelDeployment.rightWingState
+            );
+
+            GUILayout.Space(8f);
+
+            DrawValue(
+                "Antenna",
+                solarPanelDeployment.antennaState,
+                antennaDeployed ? green : yellow
+            );
+
+            DrawValue(
+                "SADA angle",
+                solarPanelDeployment.sadaAngleDegrees
+                    .ToString("F2") + "°"
+            );
+        }
+        else
+        {
+            GUILayout.Label(
+                "Waiting for deployment data...",
+                textStyle
+            );
+        }
+
+        DrawSeparator();
+
+        DrawHeading("MISSION STATUS");
+
+        string missionStatus =
+            playbackComplete ? "COMPLETE" :
+            isStale ? "DATA STALE" :
+            !hasTelemetry ? "WAITING" :
+            "ACTIVE";
+
+        DrawValue(
+            "Mission",
+            missionStatus,
+            isStale ? red :
+            !hasTelemetry ? yellow : green
         );
 
         string sunlightStatus =
-            !sunlightConfigured
-                ? "NOT CONFIGURED"
-                : satelliteSunlit
-                    ? "SUNLIT"
-                    : "ECLIPSED";
+            !sunlightConfigured ? "NOT CONFIGURED" :
+            satelliteSunlit ? "SUNLIT" : "ECLIPSED";
 
-        DrawText(
-            "Sunlight: " + sunlightStatus,
-            x,
-            ref y,
-            contentWidth
+        DrawValue(
+            "Sunlight",
+            sunlightStatus,
+            satelliteSunlit ? yellow : Color.white
         );
 
-        y += 20f;
-
-        // POSITION DATA
-        DrawHeading(
-            "POSITION DATA",
-            x,
-            ref y,
-            contentWidth
+        DrawValue(
+            "Mission elapsed",
+            hasTelemetry
+                ? FormatMissionTime(missionTime)
+                : "--"
         );
 
-        DrawText(
-            "Last Updated:",
-            x,
-            ref y,
-            contentWidth
+        DrawSeparator();
+
+        DrawHeading("DATA DIAGNOSTICS");
+
+        DrawValue(
+            "Receiver",
+            dataManager.dataStatus,
+            statusColor
         );
 
-        DrawText(
-            lastPositionUpdate.ToString("HH:mm:ss"),
-            x,
-            ref y,
-            contentWidth
+        DrawValue(
+            "Data age",
+            playbackComplete ? "COMPLETE" :
+            !hasReceivedUpdate ? "--" :
+            dataManager.dataAge.ToString("F3") + " s",
+            isStale ? red : Color.white
         );
+
+        DrawValue(
+            "Accepted frames",
+            dataManager.acceptedFrames.ToString(),
+            green
+        );
+
+        DrawValue(
+            "Rejected frames",
+            dataManager.rejectedFrames.ToString(),
+            dataManager.rejectedFrames > 0
+                ? red : Color.white
+        );
+
+        DrawValue(
+            "Dropped frames",
+            dataManager.droppedFrames.ToString(),
+            dataManager.droppedFrames > 0
+                ? yellow : Color.white
+        );
+
+        DrawValue(
+            "Last received",
+            hasReceivedUpdate
+                ? lastPositionUpdate.ToString("HH:mm:ss")
+                : "--"
+        );
+
+        GUILayout.Space(15f);
+
+        GUILayout.EndScrollView();
+        GUILayout.EndArea();
 
         GUI.EndGroup();
+    }
+
+    void DrawNotification(
+        string title,
+        string detail,
+        Color accent
+    )
+    {
+        int oldDepth = GUI.depth;
+        GUI.depth = -500;
+
+        float width =
+            Mathf.Min(500f, Screen.width - 40f);
+
+        float height = 78f;
+
+        float x = (Screen.width - width) / 2f;
+        float y = 20f;
+
+        Rect background =
+            new Rect(x, y, width, height);
+
+        DrawRectangle(
+            background,
+            new Color(0.04f, 0.06f, 0.10f, 0.97f)
+        );
+
+        DrawRectangle(
+            new Rect(x, y, width, 3f),
+            accent
+        );
+
+        warningStyle.normal.textColor = accent;
+
+        GUI.Label(
+            new Rect(x, y + 10f, width, 30f),
+            title,
+            warningStyle
+        );
+
+        GUI.Label(
+            new Rect(x, y + 40f, width, 25f),
+            detail,
+            warningDetailStyle
+        );
+
+        GUI.depth = oldDepth;
+    }
+
+    void DrawHeading(string heading)
+    {
+        GUILayout.Space(6f);
+        GUILayout.Label(heading, headingStyle);
+        GUILayout.Space(8f);
+    }
+
+    void DrawValue(string label, string value)
+    {
+        DrawValue(label, value, Color.white);
+    }
+
+    void DrawValue(
+        string label,
+        string value,
+        Color color
+    )
+    {
+        GUILayout.BeginHorizontal();
+
+        GUILayout.Label(
+            label,
+            textStyle,
+            GUILayout.Width(panelWidth * 0.43f)
+        );
+
+        valueStyle.normal.textColor = color;
+
+        GUILayout.Label(
+            value,
+            valueStyle,
+            GUILayout.ExpandWidth(true)
+        );
+
+        GUILayout.EndHorizontal();
+
+        GUILayout.Space(4f);
+    }
+
+    void DrawWing(string label, float fraction)
+    {
+        fraction = Mathf.Clamp01(fraction);
+
+        DrawValue(
+            label,
+            (fraction * 100f).ToString("F1") + "%",
+            fraction >= 0.999f ? green : yellow
+        );
+
+        Rect bar = GUILayoutUtility.GetRect(
+            10f,
+            7f,
+            GUILayout.ExpandWidth(true)
+        );
+
+        DrawRectangle(
+            bar,
+            new Color(0.16f, 0.23f, 0.34f)
+        );
+
+        DrawRectangle(
+            new Rect(
+                bar.x,
+                bar.y,
+                bar.width * fraction,
+                bar.height
+            ),
+            fraction >= 0.999f ? green : yellow
+        );
+
+        GUILayout.Space(5f);
+    }
+
+    void DrawSeparator()
+    {
+        GUILayout.Space(12f);
+
+        Rect line = GUILayoutUtility.GetRect(
+            10f,
+            1f,
+            GUILayout.ExpandWidth(true)
+        );
+
+        DrawRectangle(
+            line,
+            new Color(0.25f, 0.35f, 0.48f)
+        );
+
+        GUILayout.Space(12f);
+    }
+
+    void DrawRectangle(Rect rect, Color color)
+    {
+        Color previous = GUI.color;
+
+        GUI.color = color;
+
+        GUI.DrawTexture(
+            rect,
+            Texture2D.whiteTexture
+        );
+
+        GUI.color = previous;
+    }
+
+    string FormatMissionTime(float seconds)
+    {
+        TimeSpan time =
+            TimeSpan.FromSeconds(Mathf.Max(0f, seconds));
+
+        return string.Format(
+            "{0:00}:{1:00}:{2:00}",
+            (int)time.TotalHours,
+            time.Minutes,
+            time.Seconds
+        );
     }
 
     void HandleTabInput(Rect tab)
@@ -440,6 +761,7 @@ public class SatelliteTelemetry : MonoBehaviour
             tab.Contains(e.mousePosition))
         {
             dragging = true;
+            dragDistance = 0f;
             lastMouseX = e.mousePosition.x;
             e.Use();
         }
@@ -450,6 +772,8 @@ public class SatelliteTelemetry : MonoBehaviour
             float delta =
                 e.mousePosition.x - lastMouseX;
 
+            dragDistance += Mathf.Abs(delta);
+
             panelX = Mathf.Clamp(
                 panelX + delta,
                 -panelWidth,
@@ -457,6 +781,7 @@ public class SatelliteTelemetry : MonoBehaviour
             );
 
             lastMouseX = e.mousePosition.x;
+
             e.Use();
         }
 
@@ -466,95 +791,77 @@ public class SatelliteTelemetry : MonoBehaviour
         {
             dragging = false;
 
-            panelOpen =
-                panelX > -panelWidth / 2f;
+            if (dragDistance < 5f)
+            {
+                panelOpen = !panelOpen;
+            }
+            else
+            {
+                panelOpen =
+                    panelX > -panelWidth / 2f;
+            }
 
             e.Use();
         }
     }
 
-    void DrawHeading(
-        string text,
-        float x,
-        ref float y,
-        float width
-    )
-    {
-        GUI.Label(
-            new Rect(x, y, width, 35f),
-            text,
-            headingStyle
-        );
-
-        y += 45f;
-    }
-
-    void DrawText(
-        string text,
-        float x,
-        ref float y,
-        float width
-    )
-    {
-        GUI.Label(
-            new Rect(x, y, width, 32f),
-            text,
-            textStyle
-        );
-
-        y += 37f;
-    }
-
     void InitializeStyles()
     {
-        if (titleStyle == null)
-            titleStyle = new GUIStyle(GUI.skin.label);
+        if (titleStyle != null &&
+            headingStyle != null &&
+            textStyle != null &&
+            valueStyle != null &&
+            tabStyle != null &&
+            warningStyle != null &&
+            warningDetailStyle != null)
+        {
+            return;
+        }
 
+        titleStyle = new GUIStyle(GUI.skin.label);
         titleStyle.fontSize = 25;
         titleStyle.fontStyle = FontStyle.Bold;
         titleStyle.normal.textColor = Color.white;
 
-        if (headingStyle == null)
-            headingStyle = new GUIStyle(GUI.skin.label);
-
-        headingStyle.fontSize = 19;
+        headingStyle = new GUIStyle(GUI.skin.label);
+        headingStyle.fontSize = 18;
         headingStyle.fontStyle = FontStyle.Bold;
+
         headingStyle.normal.textColor =
             new Color(0.55f, 0.78f, 1f);
 
-        if (textStyle == null)
-            textStyle = new GUIStyle(GUI.skin.label);
-
+        textStyle = new GUIStyle(GUI.skin.label);
         textStyle.fontSize = fontSize;
-        textStyle.fontStyle = FontStyle.Normal;
-        textStyle.normal.textColor = Color.white;
+        textStyle.wordWrap = true;
 
-        if (tabStyle == null)
-            tabStyle = new GUIStyle(GUI.skin.label);
+        textStyle.normal.textColor =
+            new Color(0.82f, 0.87f, 0.94f);
 
+        valueStyle = new GUIStyle(GUI.skin.label);
+        valueStyle.fontSize = fontSize;
+        valueStyle.wordWrap = true;
+        valueStyle.normal.textColor = Color.white;
+
+        tabStyle = new GUIStyle(GUI.skin.label);
         tabStyle.fontSize = 30;
         tabStyle.fontStyle = FontStyle.Bold;
         tabStyle.normal.textColor = Color.white;
-        tabStyle.alignment =
+        tabStyle.alignment = TextAnchor.MiddleCenter;
+
+        warningStyle = new GUIStyle(GUI.skin.label);
+        warningStyle.fontSize = 22;
+        warningStyle.fontStyle = FontStyle.Bold;
+        warningStyle.alignment = TextAnchor.MiddleCenter;
+
+        warningDetailStyle =
+            new GUIStyle(GUI.skin.label);
+
+        warningDetailStyle.fontSize = 16;
+
+        warningDetailStyle.alignment =
             TextAnchor.MiddleCenter;
-    }
 
-    Texture2D MakeTexture(Color color)
-    {
-        Texture2D texture = new Texture2D(1, 1);
-
-        texture.SetPixel(0, 0, color);
-        texture.Apply();
-
-        return texture;
-    }
-
-    void OnDestroy()
-    {
-        if (panelTexture != null)
-            Destroy(panelTexture);
-
-        if (tabTexture != null)
-            Destroy(tabTexture);
+        warningDetailStyle.normal.textColor =
+            Color.white;
     }
 }
