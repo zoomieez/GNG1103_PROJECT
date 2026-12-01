@@ -1222,6 +1222,74 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4426903118192927956, guid: 60c93060cab62b042b39b3dc96726f1e, type: 3}
   m_PrefabInstance: {fileID: 1288637690}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &945164749
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 945164750}
+  - component: {fileID: 945164751}
+  m_Layer: 0
+  m_Name: TelemetryStressTester
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &945164750
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 945164749}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 25341.48, y: -0.00015, z: -4580.879}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &945164751
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 945164749}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef85549ad33bd72499fef76a72c0b6b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TelemetryStressTester
+  sourceFile: sample_vr_frames.ndjson
+  outputFile: random_stress_frames.ndjson
+  corruptionPercentage: 0
+  randomSeed: 42
+  invalidJSON: 1
+  missingFields: 1
+  invalidQuaternion: 1
+  impossibleAltitude: 0
+  inconsistentAltitude: 1
+  duplicateSequence: 1
+  outdatedTimestamp: 1
+  invalidDeployment: 1
+  invalidSunDirection: 1
+  enableCorruptionBurst: 1
+  burstStartSequence: 200
+  burstLength: 30
+  totalFrames: 1134
+  corruptedFrames: 30
+  expectedAcceptedFrames: 1104
+  expectedRejectedFrames: 30
+  expectedDroppedFrames: 30
+  longestCorruptionBurst: 30
+  actualCorruptionPercentage: 2.6455026
+  generationStatus: SUCCESS
 --- !u!1 &945591659
 GameObject:
   m_ObjectHideFlags: 0
@@ -2017,8 +2085,8 @@ MonoBehaviour:
   sunlightConfigured: 0
   satelliteSunlit: 0
   updateInterval: 0.1
-  showStaleWarning: 1
-  showCompletionNotice: 1
+  showStaleWarning: 0
+  showCompletionNotice: 0
   altitude: 0
   rotation: {x: 0, y: 0, z: 0}
   attitudeError: 0
@@ -2388,6 +2456,127 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4276265758863054061, guid: 60c93060cab62b042b39b3dc96726f1e, type: 3}
   m_PrefabInstance: {fileID: 1288637690}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1847967784
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1847967785}
+  - component: {fileID: 1847967786}
+  m_Layer: 0
+  m_Name: SatelliteWarningManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1847967785
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1847967784}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 25341.482, y: -0.00015, z: -4580.883}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1847967786
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1847967784}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 427ae7955b542b04fa4a455a65b03cd5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SatelliteWarningManager
+  dataManager: {fileID: 2106942018}
+  notificationDuration: 3
+  bannerWidth: 500
+  topMargin: 20
+  activeNotification: NONE
+  networkErrorReported: 0
+--- !u!1 &1956789465
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1956789466}
+  - component: {fileID: 1956789467}
+  m_Layer: 0
+  m_Name: SatelliteAttitudeVerifier
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1956789466
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1956789465}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 25341.48, y: -0.00015, z: -4580.8804}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1956789467
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1956789465}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f53edbe8597450646ac18f56b7fd3702, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SatelliteAttitudeVerifier
+  satelliteController: {fileID: 1683437988}
+  dataManager: {fileID: 2106942018}
+  maximumAllowedError: 5
+  preferredError: 1
+  missionTimeTolerance: 0.001
+  verificationInterval: 0.02
+  hasTelemetry: 0
+  isStale: 0
+  timeAligned: 0
+  attitudeErrorDegrees: 0
+  earthDirectionError: 0
+  sunDirectionError: 0
+  latestFrameDifference: 0
+  missionTimeDifference: 0
+  interpolationFraction: 0
+  maxAttitudeError: 0
+  maxEarthDirectionError: 0
+  maxSunDirectionError: 0
+  averageAttitudeError: 0
+  verifiedSamples: 0
+  passedSamples: 0
+  failedSamples: 0
+  verifiedFrames: 0
+  acceptedFrames: 0
+  verificationCoverage: 0
+  samplePassRate: 0
+  verificationStatus: WAITING
 --- !u!1 &2091935557
 GameObject:
   m_ObjectHideFlags: 0
@@ -2538,6 +2727,12 @@ MonoBehaviour:
   quaternionTolerance: 0.01
   simulateDataLoss: 0
   logAcceptedFrames: 1
+  connectionStatus: NOT CONNECTED
+  networkError: 
+  networkConnected: 0
+  successfulConnections: 0
+  reconnectionCount: 0
+  connectionFailures: 0
   dataStatus: WAITING
   acceptedFrames: 0
   rejectedFrames: 0
@@ -2636,3 +2831,6 @@ SceneRoots:
   - {fileID: 2106942017}
   - {fileID: 796448678}
   - {fileID: 945591660}
+  - {fileID: 1847967785}
+  - {fileID: 1956789466}
+  - {fileID: 945164750}

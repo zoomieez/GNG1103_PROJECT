@@ -1,0 +1,44 @@
+EOSAT-1 TELEMETRY STRESS TEST
+Source: sample_vr_frames.ndjson
+Output: random_stress_frames.ndjson
+Random seed: 42
+Total frames: 1134
+Corrupted frames: 30
+Expected accepted: 1104
+Expected rejected: 30
+Expected dropped: 30
+Longest corruption burst: 30
+Actual corruption: 2.65%
+
+CORRUPTION SCHEDULE
+
+Sequence 200: InvalidQuaternion
+Sequence 201: InvalidQuaternion
+Sequence 202: InvalidQuaternion
+Sequence 203: InvalidQuaternion
+Sequence 204: InvalidQuaternion
+Sequence 205: InvalidQuaternion
+Sequence 206: InvalidQuaternion
+Sequence 207: InvalidQuaternion
+Sequence 208: InvalidQuaternion
+Sequence 209: InvalidQuaternion
+Sequence 210: InvalidQuaternion
+Sequence 211: InvalidQuaternion
+Sequence 212: InvalidQuaternion
+Sequence 213: InvalidQuaternion
+Sequence 214: InvalidQuaternion
+Sequence 215: InvalidQuaternion
+Sequence 216: InvalidQuaternion
+Sequence 217: InvalidQuaternion
+Sequence 218: InvalidQuaternion
+Sequence 219: InvalidQuaternion
+Sequence 220: InvalidQuaternion
+Sequence 221: InvalidQuaternion
+Sequence 222: InvalidQuaternion
+Sequence 223: InvalidQuaternion
+Sequence 224: InvalidQuaternion
+Sequence 225: InvalidQuaternion
+Sequence 226: InvalidQuaternion
+Sequence 227: InvalidQuaternion
+Sequence 228: InvalidQuaternion
+Sequence 229: InvalidQuaternion

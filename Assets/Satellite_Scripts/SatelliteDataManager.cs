@@ -25,6 +25,7 @@ public class SatelliteDataManager : MonoBehaviour
     [Header("File Playback")]
     public string fileName = "sample_vr_frames.ndjson";
     public float playbackDuration = 420f;
+
     [Range(0.25f, 4f)]
     public float playbackSpeed = 1f;
 
@@ -33,8 +34,7 @@ public class SatelliteDataManager : MonoBehaviour
     public int tcpPort = 8765;
 
     [Header("WebSocket Settings")]
-    public string webSocketURL =
-        "ws://127.0.0.1:8766";
+    public string webSocketURL = "ws://127.0.0.1:8766";
 
     [Header("Error Handling")]
     public float staleThreshold = 2f;
@@ -44,6 +44,14 @@ public class SatelliteDataManager : MonoBehaviour
     [Header("Testing")]
     public bool simulateDataLoss = false;
     public bool logAcceptedFrames = false;
+
+    [Header("Network Diagnostics")]
+    public string connectionStatus = "NOT CONNECTED";
+    public string networkError = "";
+    public bool networkConnected;
+    public int successfulConnections;
+    public int reconnectionCount;
+    public int connectionFailures;
 
     [Header("Runtime Diagnostics")]
     public string dataStatus = "WAITING";
@@ -73,9 +81,77 @@ public class SatelliteDataManager : MonoBehaviour
         incomingMessages =
         new ConcurrentQueue<string>();
 
-    private readonly ConcurrentQueue<string>
-        networkErrors =
-        new ConcurrentQueue<string>();
+    private readonly ConcurrentQueue<Action>
+        networkEvents =
+        new ConcurrentQueue<Action>();
+
+    // ==========================================
+    // NETWORK CONNECTION REPORTING
+    // ==========================================
+
+    void ReportConnecting()
+    {
+        networkEvents.Enqueue(() =>
+        {
+            if (playbackFinished)
+                return;
+
+            networkConnected = false;
+
+            connectionStatus =
+                connectionFailures > 0 ||
+                successfulConnections > 0
+                ? "RECONNECTING"
+                : "CONNECTING";
+        });
+    }
+
+    void ReportConnected()
+    {
+        networkEvents.Enqueue(() =>
+        {
+            if (playbackFinished)
+                return;
+
+            if (successfulConnections > 0)
+                reconnectionCount++;
+
+            successfulConnections++;
+
+            networkConnected = true;
+            connectionStatus = "CONNECTED";
+            networkError = "";
+
+            Debug.Log("Telemetry network connected.");
+        });
+    }
+
+    void ReportDisconnected(string reason)
+    {
+        networkEvents.Enqueue(() =>
+        {
+            networkConnected = false;
+
+            if (playbackFinished)
+            {
+                connectionStatus = "COMPLETE";
+                return;
+            }
+
+            connectionFailures++;
+
+            connectionStatus = "DISCONNECTED";
+
+            networkError = reason;
+            lastError = reason;
+
+            Debug.LogWarning(reason);
+        });
+    }
+
+    // ==========================================
+    // INITIALIZATION
+    // ==========================================
 
     void Start()
     {
@@ -86,26 +162,42 @@ public class SatelliteDataManager : MonoBehaviour
         switch (inputMode)
         {
             case InputMode.FilePlayback:
+
+                connectionStatus = "FILE PLAYBACK";
+
                 StartCoroutine(PlayFile());
+
                 break;
 
             case InputMode.TCP:
+
+                connectionStatus = "CONNECTING";
+
                 _ = RunTCP(cancellation.Token);
+
                 break;
 
             case InputMode.WebSocket:
+
+                connectionStatus = "CONNECTING";
+
                 _ = RunWebSocket(cancellation.Token);
+
                 break;
         }
     }
 
+    // ==========================================
+    // RUNTIME UPDATE
+    // ==========================================
+
     void Update()
     {
-        while (networkErrors.TryDequeue(
-            out string error))
+        // Process network events on Unity's main thread.
+        while (networkEvents.TryDequeue(
+            out Action action))
         {
-            lastError = error;
-            Debug.LogWarning(error);
+            action.Invoke();
         }
 
         // Limit processing per rendered frame.
@@ -113,10 +205,14 @@ public class SatelliteDataManager : MonoBehaviour
         {
             if (!incomingMessages.TryDequeue(
                 out string message))
+            {
                 break;
+            }
 
             if (!simulateDataLoss)
+            {
                 ProcessMessage(message);
+            }
         }
 
         dataAge =
@@ -125,13 +221,29 @@ public class SatelliteDataManager : MonoBehaviour
 
         bool wasStale = isStale;
 
+        bool live =
+            inputMode != InputMode.FilePlayback;
+
         isStale =
             !playbackFinished &&
             dataAge > staleThreshold;
 
         if (playbackFinished)
         {
-            dataStatus = "PLAYBACK COMPLETE";
+            dataStatus = live
+                ? "MISSION COMPLETE"
+                : "PLAYBACK COMPLETE";
+
+            if (live)
+            {
+                connectionStatus = "COMPLETE";
+                networkConnected = false;
+                networkError = "";
+            }
+        }
+        else if (live && !networkConnected)
+        {
+            dataStatus = connectionStatus;
         }
         else if (isStale)
         {
@@ -153,7 +265,8 @@ public class SatelliteDataManager : MonoBehaviour
             );
         }
 
-        if (!isStale && wasStale &&
+        if (!isStale &&
+            wasStale &&
             !playbackFinished)
         {
             Debug.Log(
@@ -161,6 +274,10 @@ public class SatelliteDataManager : MonoBehaviour
             );
         }
     }
+
+    // ==========================================
+    // FILE PLAYBACK
+    // ==========================================
 
     IEnumerator PlayFile()
     {
@@ -235,11 +352,18 @@ public class SatelliteDataManager : MonoBehaviour
             if (!isHello)
             {
                 float elapsed = 0f;
+
                 while (elapsed < interval)
                 {
                     yield return null;
-                    elapsed += Time.unscaledDeltaTime *
-                        Mathf.Clamp(playbackSpeed, 0.25f, 4f);
+
+                    elapsed +=
+                        Time.unscaledDeltaTime *
+                        Mathf.Clamp(
+                            playbackSpeed,
+                            0.25f,
+                            4f
+                        );
                 }
             }
         }
@@ -249,10 +373,16 @@ public class SatelliteDataManager : MonoBehaviour
         Debug.Log("Telemetry playback complete.");
     }
 
+    // ==========================================
+    // TCP CONNECTION
+    // ==========================================
+
     async Task RunTCP(CancellationToken token)
     {
         while (!token.IsCancellationRequested)
         {
+            ReportConnecting();
+
             try
             {
                 using (TcpClient client = new TcpClient())
@@ -265,11 +395,14 @@ public class SatelliteDataManager : MonoBehaviour
                             tcpPort
                         );
 
+                        ReportConnected();
+
                         using (StreamReader reader =
                             new StreamReader(
                                 client.GetStream()))
                         {
-                            while (!token.IsCancellationRequested)
+                            while (
+                                !token.IsCancellationRequested)
                             {
                                 string line =
                                     await reader.ReadLineAsync();
@@ -282,12 +415,19 @@ public class SatelliteDataManager : MonoBehaviour
                         }
                     }
                 }
+
+                if (!token.IsCancellationRequested)
+                {
+                    ReportDisconnected(
+                        "TCP connection closed by server."
+                    );
+                }
             }
             catch (Exception e)
             {
                 if (!token.IsCancellationRequested)
                 {
-                    networkErrors.Enqueue(
+                    ReportDisconnected(
                         "TCP connection error: " +
                         e.Message
                     );
@@ -297,7 +437,9 @@ public class SatelliteDataManager : MonoBehaviour
             try
             {
                 await Task.Delay(
-                    TimeSpan.FromSeconds(reconnectDelay),
+                    TimeSpan.FromSeconds(
+                        reconnectDelay
+                    ),
                     token
                 );
             }
@@ -308,10 +450,16 @@ public class SatelliteDataManager : MonoBehaviour
         }
     }
 
+    // ==========================================
+    // WEBSOCKET CONNECTION
+    // ==========================================
+
     async Task RunWebSocket(CancellationToken token)
     {
         while (!token.IsCancellationRequested)
         {
+            ReportConnecting();
+
             try
             {
                 using (ClientWebSocket socket =
@@ -322,10 +470,13 @@ public class SatelliteDataManager : MonoBehaviour
                         token
                     );
 
+                    ReportConnected();
+
                     byte[] buffer = new byte[8192];
 
                     while (
-                        socket.State == WebSocketState.Open &&
+                        socket.State ==
+                            WebSocketState.Open &&
                         !token.IsCancellationRequested)
                     {
                         using (MemoryStream message =
@@ -345,7 +496,9 @@ public class SatelliteDataManager : MonoBehaviour
 
                                 if (result.MessageType ==
                                     WebSocketMessageType.Close)
+                                {
                                     break;
+                                }
 
                                 message.Write(
                                     buffer,
@@ -364,11 +517,15 @@ public class SatelliteDataManager : MonoBehaviour
 
                             if (result.MessageType ==
                                 WebSocketMessageType.Close)
+                            {
                                 break;
+                            }
 
                             if (result.MessageType !=
                                 WebSocketMessageType.Text)
+                            {
                                 continue;
+                            }
 
                             string received =
                                 Encoding.UTF8.GetString(
@@ -380,7 +537,8 @@ public class SatelliteDataManager : MonoBehaviour
 
                             foreach (string line in lines)
                             {
-                                if (!string.IsNullOrWhiteSpace(line))
+                                if (!string.IsNullOrWhiteSpace(
+                                    line))
                                 {
                                     incomingMessages.Enqueue(
                                         line.Trim()
@@ -390,12 +548,19 @@ public class SatelliteDataManager : MonoBehaviour
                         }
                     }
                 }
+
+                if (!token.IsCancellationRequested)
+                {
+                    ReportDisconnected(
+                        "WebSocket connection closed by server."
+                    );
+                }
             }
             catch (Exception e)
             {
                 if (!token.IsCancellationRequested)
                 {
-                    networkErrors.Enqueue(
+                    ReportDisconnected(
                         "WebSocket connection error: " +
                         e.Message
                     );
@@ -405,7 +570,9 @@ public class SatelliteDataManager : MonoBehaviour
             try
             {
                 await Task.Delay(
-                    TimeSpan.FromSeconds(reconnectDelay),
+                    TimeSpan.FromSeconds(
+                        reconnectDelay
+                    ),
                     token
                 );
             }
@@ -416,6 +583,10 @@ public class SatelliteDataManager : MonoBehaviour
         }
     }
 
+    // ==========================================
+    // TELEMETRY PROCESSING AND VALIDATION
+    // ==========================================
+
     public void ProcessMessage(string json)
     {
         try
@@ -425,7 +596,8 @@ public class SatelliteDataManager : MonoBehaviour
             using (StringReader textReader =
                 new StringReader(json))
             using (Newtonsoft.Json.JsonTextReader reader =
-                new Newtonsoft.Json.JsonTextReader(textReader))
+                new Newtonsoft.Json.JsonTextReader(
+                    textReader))
             {
                 reader.DateParseHandling =
                     Newtonsoft.Json.DateParseHandling.None;
@@ -436,72 +608,185 @@ public class SatelliteDataManager : MonoBehaviour
             string type = ReadString(frame, "type");
 
             if (ReadString(frame, "schema") != "smo-vr/1")
-                throw new Exception("Unsupported schema.");
+            {
+                throw new Exception(
+                    "Unsupported schema."
+                );
+            }
 
+            // Handshake message.
             if (type == "hello")
             {
-                Debug.Log("Telemetry handshake received.");
+                Debug.Log(
+                    "Telemetry handshake received."
+                );
+
                 return;
             }
 
+            // Network mission completion message.
+            if (type == "complete")
+            {
+                if (inputMode == InputMode.FilePlayback)
+                {
+                    throw new Exception(
+                        "Unexpected network completion message."
+                    );
+                }
+
+                JToken finalSequenceToken =
+                    frame["final_seq"];
+
+                if (finalSequenceToken == null ||
+                    finalSequenceToken.Type !=
+                        JTokenType.Integer)
+                {
+                    throw new Exception(
+                        "Invalid final sequence number."
+                    );
+                }
+
+                int finalSequence =
+                    finalSequenceToken.Value<int>();
+
+                if (LatestFrame == null ||
+                    finalSequence != lastSequence)
+                {
+                    throw new Exception(
+                        "Completion does not match final accepted frame."
+                    );
+                }
+
+                playbackFinished = true;
+
+                connectionStatus = "COMPLETE";
+                networkConnected = false;
+                networkError = "";
+
+                Debug.Log(
+                    "Live mission transmission complete."
+                );
+
+                cancellation?.Cancel();
+
+                return;
+            }
+
+            // Prevent further live state updates
+            // after mission completion.
+            if (playbackFinished &&
+                inputMode != InputMode.FilePlayback)
+            {
+                throw new Exception(
+                    "State received after mission completion."
+                );
+            }
+
             if (type != "state")
-                throw new Exception("Unknown message type.");
+            {
+                throw new Exception(
+                    "Unknown message type."
+                );
+            }
+
+            // ======================================
+            // SEQUENCE VALIDATION
+            // ======================================
 
             JToken sequenceToken = frame["seq"];
 
             if (sequenceToken == null ||
                 sequenceToken.Type != JTokenType.Integer)
-                throw new Exception("Invalid sequence number.");
+            {
+                throw new Exception(
+                    "Invalid sequence number."
+                );
+            }
 
-            int sequence = sequenceToken.Value<int>();
+            int sequence =
+                sequenceToken.Value<int>();
 
-            if (sequence < 0 || sequence <= lastSequence)
+            if (sequence < 0 ||
+                sequence <= lastSequence)
+            {
                 throw new Exception(
                     "Duplicate or outdated sequence."
                 );
+            }
 
-            double met = ReadNumber(frame, "met_s");
+            // ======================================
+            // TIMESTAMP VALIDATION
+            // ======================================
 
-            if (met < 0 || met <= lastMissionTime)
+            double met = ReadNumber(
+                frame,
+                "met_s"
+            );
+
+            if (met < 0 ||
+                met <= lastMissionTime)
+            {
                 throw new Exception(
                     "Invalid or outdated mission time."
                 );
+            }
 
-            string timestamp =
-                ReadString(frame, "sim_time");
+            string timestamp = ReadString(
+                frame,
+                "sim_time"
+            );
 
             if (!DateTimeOffset.TryParse(
-                timestamp, out _))
-                throw new Exception("Invalid timestamp.");
+                timestamp,
+                out _))
+            {
+                throw new Exception(
+                    "Invalid timestamp."
+                );
+            }
 
-            // Orbital position and velocity
+            // ======================================
+            // ORBITAL POSITION AND VELOCITY
+            // ======================================
+
             double[] position = ReadArray(
-                frame, "orbit.pos_eci_km", 3
+                frame,
+                "orbit.pos_eci_km",
+                3
             );
 
             ReadArray(
-                frame, "orbit.vel_eci_km_s", 3
+                frame,
+                "orbit.vel_eci_km_s",
+                3
             );
 
             double lat = ReadNumber(
-                frame, "orbit.lat_deg"
+                frame,
+                "orbit.lat_deg"
             );
 
             double lon = ReadNumber(
-                frame, "orbit.lon_deg"
+                frame,
+                "orbit.lon_deg"
             );
 
             double alt = ReadNumber(
-                frame, "orbit.alt_km"
+                frame,
+                "orbit.alt_km"
             );
 
             double earthRadius = ReadNumber(
-                frame, "earth.radius_km"
+                frame,
+                "earth.radius_km"
             );
 
-            if (lat < -90 || lat > 90 ||
-                lon < -180 || lon > 180 ||
-                alt < 0 || earthRadius <= 0)
+            if (lat < -90 ||
+                lat > 90 ||
+                lon < -180 ||
+                lon > 180 ||
+                alt < 0 ||
+                earthRadius <= 0)
             {
                 throw new Exception(
                     "Invalid orbital coordinates."
@@ -522,7 +807,10 @@ public class SatelliteDataManager : MonoBehaviour
                 );
             }
 
-            // Satellite attitude
+            // ======================================
+            // SATELLITE ATTITUDE
+            // ======================================
+
             double[] q = ReadArray(
                 frame,
                 "attitude.q_body_to_eci",
@@ -550,53 +838,122 @@ public class SatelliteDataManager : MonoBehaviour
                 3
             );
 
-            ReadString(frame, "attitude.aocs_mode");
-            ReadString(frame, "attitude.pointing");
-
-            // Sun and Earth
-            ReadUnitVector(frame, "sun.dir_eci");
-            ReadUnitVector(frame, "sun.dir_body");
-            ReadUnitVector(frame, "earth.dir_body");
-
-            ReadBoolean(frame, "sun.in_eclipse");
-
-            ValidateFraction(
-                frame, "sun.sun_fraction"
+            ReadString(
+                frame,
+                "attitude.aocs_mode"
             );
 
-            ReadNumber(frame, "earth.gmst_deg");
-
-            // Deployment
-            ValidateFraction(
-                frame, "deploy.wing_py.fraction"
+            ReadString(
+                frame,
+                "attitude.pointing"
             );
 
-            ValidateFraction(
-                frame, "deploy.wing_my.fraction"
+            // ======================================
+            // SUN AND EARTH
+            // ======================================
+
+            ReadUnitVector(
+                frame,
+                "sun.dir_eci"
             );
 
-            ReadString(frame, "deploy.wing_py.state");
-            ReadString(frame, "deploy.wing_my.state");
-
-            ReadNumber(
-                frame, "deploy.sada_angle_deg"
+            ReadUnitVector(
+                frame,
+                "sun.dir_body"
             );
 
-            ReadString(frame, "deploy.antenna.state");
-            ReadString(frame, "deploy.antenna.sensor");
+            ReadUnitVector(
+                frame,
+                "earth.dir_body"
+            );
 
             ReadBoolean(
-                frame, "deploy.antenna.deployed"
+                frame,
+                "sun.in_eclipse"
             );
 
-            // Mission information
-            ReadString(frame, "mission.sc_mode");
-            ReadString(frame, "mission.phase");
-            ReadString(frame, "mission.ground_station");
+            ValidateFraction(
+                frame,
+                "sun.sun_fraction"
+            );
 
-            ReadBoolean(frame, "mission.in_contact");
+            ReadNumber(
+                frame,
+                "earth.gmst_deg"
+            );
 
-            // Frame passed validation.
+            // ======================================
+            // SATELLITE DEPLOYMENT
+            // ======================================
+
+            ValidateFraction(
+                frame,
+                "deploy.wing_py.fraction"
+            );
+
+            ValidateFraction(
+                frame,
+                "deploy.wing_my.fraction"
+            );
+
+            ReadString(
+                frame,
+                "deploy.wing_py.state"
+            );
+
+            ReadString(
+                frame,
+                "deploy.wing_my.state"
+            );
+
+            ReadNumber(
+                frame,
+                "deploy.sada_angle_deg"
+            );
+
+            ReadString(
+                frame,
+                "deploy.antenna.state"
+            );
+
+            ReadString(
+                frame,
+                "deploy.antenna.sensor"
+            );
+
+            ReadBoolean(
+                frame,
+                "deploy.antenna.deployed"
+            );
+
+            // ======================================
+            // MISSION INFORMATION
+            // ======================================
+
+            ReadString(
+                frame,
+                "mission.sc_mode"
+            );
+
+            ReadString(
+                frame,
+                "mission.phase"
+            );
+
+            ReadString(
+                frame,
+                "mission.ground_station"
+            );
+
+            ReadBoolean(
+                frame,
+                "mission.in_contact"
+            );
+
+            // ======================================
+            // FRAME PASSED ALL VALIDATION
+            // ======================================
+
             if (lastSequence >= 0 &&
                 sequence > lastSequence + 1)
             {
@@ -615,6 +972,7 @@ public class SatelliteDataManager : MonoBehaviour
                 Time.realtimeSinceStartup;
 
             missionTime = timestamp;
+
             altitudeKm = (float)alt;
             latitude = (float)lat;
             longitude = (float)lon;
@@ -631,6 +989,7 @@ public class SatelliteDataManager : MonoBehaviour
         catch (Exception e)
         {
             rejectedFrames++;
+
             lastError = e.Message;
 
             Debug.LogWarning(
@@ -644,7 +1003,13 @@ public class SatelliteDataManager : MonoBehaviour
         OnValidFrame?.Invoke(LatestFrame);
     }
 
-    double ReadNumber(JObject frame, string path)
+    // ==========================================
+    // VALIDATION HELPER FUNCTIONS
+    // ==========================================
+
+    double ReadNumber(
+        JObject frame,
+        string path)
     {
         JToken token = frame.SelectToken(path);
 
@@ -686,19 +1051,23 @@ public class SatelliteDataManager : MonoBehaviour
             );
         }
 
-        double[] values = new double[expectedLength];
+        double[] values =
+            new double[expectedLength];
 
         for (int i = 0; i < expectedLength; i++)
         {
             values[i] = ReadNumber(
-                frame, path + "[" + i + "]"
+                frame,
+                path + "[" + i + "]"
             );
         }
 
         return values;
     }
 
-    string ReadString(JObject frame, string path)
+    string ReadString(
+        JObject frame,
+        string path)
     {
         JToken token = frame.SelectToken(path);
 
@@ -713,7 +1082,9 @@ public class SatelliteDataManager : MonoBehaviour
         return token.Value<string>();
     }
 
-    bool ReadBoolean(JObject frame, string path)
+    bool ReadBoolean(
+        JObject frame,
+        string path)
     {
         JToken token = frame.SelectToken(path);
 
@@ -732,19 +1103,29 @@ public class SatelliteDataManager : MonoBehaviour
         JObject frame,
         string path)
     {
-        double value = ReadNumber(frame, path);
+        double value = ReadNumber(
+            frame,
+            path
+        );
 
         if (value < 0 || value > 1)
         {
             throw new Exception(
-                "Fraction outside valid range: " + path
+                "Fraction outside valid range: " +
+                path
             );
         }
     }
 
-    void ReadUnitVector(JObject frame, string path)
+    void ReadUnitVector(
+        JObject frame,
+        string path)
     {
-        double[] v = ReadArray(frame, path, 3);
+        double[] v = ReadArray(
+            frame,
+            path,
+            3
+        );
 
         double magnitude = Math.Sqrt(
             v[0] * v[0] +
@@ -759,6 +1140,10 @@ public class SatelliteDataManager : MonoBehaviour
             );
         }
     }
+
+    // ==========================================
+    // CLEANUP
+    // ==========================================
 
     void OnDestroy()
     {
