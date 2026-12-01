@@ -31,7 +31,10 @@ public class VRTelemetryControls : MonoBehaviour
 
         if (sidebar == null)
         {
-            Debug.LogError("VR Telemetry Controls: Sidebar missing!");
+            Debug.LogError(
+                "VR Telemetry Controls: Sidebar missing!"
+            );
+
             enabled = false;
         }
     }
@@ -41,7 +44,9 @@ public class VRTelemetryControls : MonoBehaviour
         if (!sidebar.interfaceCreated)
             return;
 
-        HandleKeyboard();
+        if (!VRSettingsControls.SimulationInputBlocked)
+            HandleKeyboard();
+
         HandleController();
     }
 
@@ -66,7 +71,9 @@ public class VRTelemetryControls : MonoBehaviour
     void HandleController()
     {
         InputDevice leftController =
-            InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+            InputDevices.GetDeviceAtXRNode(
+                XRNode.LeftHand
+            );
 
         controllerConnected = leftController.isValid;
 
@@ -84,15 +91,22 @@ public class VRTelemetryControls : MonoBehaviour
             out xButtonPressed
         );
 
-        if (xButtonPressed && !previousXButton)
-            sidebar.TogglePanel();
-
-        previousXButton = xButtonPressed;
-
         leftController.TryGetFeatureValue(
             CommonUsages.primary2DAxis,
             out joystickInput
         );
+
+        if (VRSettingsControls.SimulationInputBlocked)
+        {
+            previousXButton = xButtonPressed;
+            joystickLocked = true;
+            return;
+        }
+
+        if (xButtonPressed && !previousXButton)
+            sidebar.TogglePanel();
+
+        previousXButton = xButtonPressed;
 
         if (Mathf.Abs(joystickInput.x) <
             joystickResetThreshold)

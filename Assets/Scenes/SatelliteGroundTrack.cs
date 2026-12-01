@@ -11,6 +11,8 @@ public class SatelliteGroundTrack : MonoBehaviour
     public SatelliteController satelliteController;
 
     [Header("Map Settings")]
+    public bool showDesktopUI = true;
+
     public float mapWidth = 500f;
     public float mapHeight = 280f;
     public float margin = 20f;
@@ -155,6 +157,8 @@ public class SatelliteGroundTrack : MonoBehaviour
 
     void OnGUI()
     {
+        if (!showDesktopUI)
+            return;
         Color oldColor = GUI.color;
         Color oldContentColor = GUI.contentColor;
         Color oldBackgroundColor = GUI.backgroundColor;

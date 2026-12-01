@@ -73,7 +73,7 @@ public class SatelliteController : MonoBehaviour
 
     private int cameraMode = 0;
     private bool previousAButton = false;
-
+    private bool cameraInputLocked = false;
     private Vector3 earthCenter;
     public Vector3 EarthCenter => earthCenter;
 
@@ -262,6 +262,33 @@ public class SatelliteController : MonoBehaviour
             out aButton
         );
 
+        if (VRSettingsControls.SimulationInputBlocked)
+        {
+            previousAButton = aButton;
+            cameraInputLocked = true;
+            return;
+        }
+
+        Vector2 joystick = Vector2.zero;
+
+        rightController.TryGetFeatureValue(
+            CommonUsages.primary2DAxis,
+            out joystick
+        );
+
+        if (cameraInputLocked)
+        {
+            previousAButton = aButton;
+
+            if (!aButton &&
+                joystick.magnitude < joystickDeadzone)
+            {
+                cameraInputLocked = false;
+            }
+
+            return;
+        }
+
         if (Input.GetKeyDown(KeyCode.C) ||
             (aButton && !previousAButton))
         {
@@ -288,27 +315,20 @@ public class SatelliteController : MonoBehaviour
 
         if (useVRTracking)
         {
-            Vector2 joystick;
-
-            if (rightController.TryGetFeatureValue(
-                CommonUsages.primary2DAxis,
-                out joystick))
+            if (Mathf.Abs(joystick.x) > joystickDeadzone)
             {
-                if (Mathf.Abs(joystick.x) > joystickDeadzone)
-                {
-                    cameraYaw +=
-                        joystick.x *
-                        vrOrbitSpeed *
-                        Time.deltaTime;
-                }
+                cameraYaw +=
+                    joystick.x *
+                    vrOrbitSpeed *
+                    Time.deltaTime;
+            }
 
-                if (Mathf.Abs(joystick.y) > joystickDeadzone)
-                {
-                    cameraPitch -=
-                        joystick.y *
-                        vrOrbitSpeed *
-                        Time.deltaTime;
-                }
+            if (Mathf.Abs(joystick.y) > joystickDeadzone)
+            {
+                cameraPitch -=
+                    joystick.y *
+                    vrOrbitSpeed *
+                    Time.deltaTime;
             }
         }
 

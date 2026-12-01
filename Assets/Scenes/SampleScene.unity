@@ -258,6 +258,7 @@ GameObject:
   m_Component:
   - component: {fileID: 158922178}
   - component: {fileID: 158922179}
+  - component: {fileID: 158922180}
   m_Layer: 0
   m_Name: SatelliteCameraManager
   m_TagString: Untagged
@@ -287,7 +288,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 158922177}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 118ad5a1873eaf24782dcf92d3684b8c, type: 3}
   m_Name: 
@@ -302,6 +303,39 @@ MonoBehaviour:
   baseFieldOfView: 45
   zoomLevel: 1
   fullscreenKey: 118
+--- !u!114 &158922180
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 158922177}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3366b59cd5d5a74a85db2665b07af12, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRSatelliteCameraFeed
+  originalFeed: {fileID: 158922179}
+  vrCanvas: {fileID: 373121639}
+  font: {fileID: 0}
+  panelWidth: 560
+  panelHeight: 400
+  rightMargin: 20
+  bottomMargin: 20
+  expandedWidth: 1400
+  expandedHeight: 900
+  startMinimized: 0
+  enableKeyboardControls: 1
+  enableControllerControls: 1
+  toggleKey: 107
+  fullscreenKey: 118
+  interfaceCreated: 0
+  minimized: 0
+  fullscreen: 0
+  controllerConnected: 0
+  bButtonPressed: 0
+  zoomLevel: 1
+  currentFieldOfView: 0
 --- !u!23 &194932831 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 2620656079879080415, guid: f2329e570a4501b49a680381683c71df, type: 3}
@@ -377,6 +411,8 @@ GameObject:
   m_Component:
   - component: {fileID: 280551126}
   - component: {fileID: 280551125}
+  - component: {fileID: 280551127}
+  - component: {fileID: 280551128}
   m_Layer: 0
   m_Name: ExitMenuManager
   m_TagString: Untagged
@@ -391,7 +427,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 280551124}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8d8043a7018d66c47a15264170bde3eb, type: 3}
   m_Name: 
@@ -414,6 +450,51 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &280551127
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 280551124}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed665d0f08b9f6a4fa0a4d15f4d0b262, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRExitMenu
+  originalMenu: {fileID: 280551125}
+  vrCanvas: {fileID: 373121639}
+  font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  panelWidth: 800
+  panelHeight: 880
+  buttonSize: 65
+  topMargin: 20
+  leftMargin: 20
+  enableKeyboardControls: 1
+  menuKey: 27
+  interfaceCreated: 0
+  showMenu: 0
+  confirmExit: 0
+--- !u!114 &280551128
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 280551124}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 473f6002050eae941aaf2714f39bdacd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRSettingsControls
+  menu: {fileID: 280551127}
+  enableKeyboardControls: 1
+  enableControllerControls: 1
+  joystickThreshold: 0.65
+  resetThreshold: 0.25
+  selectedSetting: NONE
+  leftControllerConnected: 0
+  rightControllerConnected: 0
 --- !u!4 &305190419 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1717954561962503726, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
@@ -2732,6 +2813,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1847967785}
   - component: {fileID: 1847967786}
+  - component: {fileID: 1847967787}
   m_Layer: 0
   m_Name: SatelliteWarningManager
   m_TagString: Untagged
@@ -2772,6 +2854,31 @@ MonoBehaviour:
   topMargin: 20
   activeNotification: NONE
   networkErrorReported: 0
+  showDesktopUI: 0
+--- !u!114 &1847967787
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1847967784}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 88b04db9e6c96e744b0c2becaa7e80d6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRWarningNotifications
+  warningManager: {fileID: 1847967786}
+  vrCanvas: {fileID: 373121639}
+  font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  bannerWidth: 720
+  bannerHeight: 110
+  topMargin: 20
+  accentHeight: 5
+  titleFontSize: 29
+  detailFontSize: 24
+  interfaceCreated: 0
+  notificationVisible: 0
+  currentNotification: NONE
 --- !u!1 &1956789465
 GameObject:
   m_ObjectHideFlags: 0
@@ -2854,6 +2961,8 @@ GameObject:
   - component: {fileID: 2091935558}
   - component: {fileID: 2091935559}
   - component: {fileID: 2091935560}
+  - component: {fileID: 2091935561}
+  - component: {fileID: 2091935562}
   m_Layer: 0
   m_Name: GroundTrackManager
   m_TagString: Untagged
@@ -2893,6 +3002,7 @@ MonoBehaviour:
   earthMap: {fileID: 2800000, guid: aad1ad83fefad934ab5169ff7377f81e, type: 3}
   dataManager: {fileID: 2106942018}
   satelliteController: {fileID: 1683437988}
+  showDesktopUI: 0
   mapWidth: 500
   mapHeight: 280
   margin: 20
@@ -2937,6 +3047,57 @@ MonoBehaviour:
   eclipseAngle: 1.2
   bandWidth: 12
   pathDisplaySeconds: 8
+  showDesktopUI: 0
+--- !u!114 &2091935561
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2091935557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba8eb9495d258b64898fcf6c6bed3509, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRGroundTrack
+  groundTrack: {fileID: 2091935559}
+  eclipseOverlay: {fileID: 2091935560}
+  vrCanvas: {fileID: 373121639}
+  font: {fileID: 0}
+  panelWidth: 560
+  panelHeight: 430
+  rightMargin: 20
+  topMargin: 20
+  markerSize: 18
+  startMinimized: 0
+  enableKeyboardControls: 1
+  toggleKey: 109
+  interfaceCreated: 0
+  minimized: 0
+  eclipseMode: 0
+  controllerConnected: 0
+  yButtonPressed: 0
+--- !u!114 &2091935562
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2091935557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: edb8dbd2213120a46b561cdb909fa073, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRGroundTrackControls
+  groundTrack: {fileID: 2091935561}
+  enableControllerControls: 1
+  enableKeyboardControls: 1
+  zoomOutKey: 45
+  zoomInKey: 61
+  leftControllerConnected: 0
+  rightControllerConnected: 0
+  leftGripPressed: 0
+  rightGripPressed: 0
 --- !u!1 &2106942016
 GameObject:
   m_ObjectHideFlags: 0

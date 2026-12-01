@@ -28,6 +28,13 @@ public class SatelliteWarningManager : MonoBehaviour
     private string detail;
     private Color accent;
 
+    [Header("VR Interface")]
+    public bool showDesktopUI = true;
+
+    public string NotificationTitle => activeNotification;
+    public string NotificationDetail => detail;
+    public Color NotificationColor => accent;
+
     private GUIStyle titleStyle;
     private GUIStyle detailStyle;
 
@@ -207,6 +214,9 @@ public class SatelliteWarningManager : MonoBehaviour
 
     void OnGUI()
     {
+        if (!showDesktopUI)
+            return;
+
         if (activeNotification == "NONE" ||
             Event.current.type != EventType.Repaint)
             return;

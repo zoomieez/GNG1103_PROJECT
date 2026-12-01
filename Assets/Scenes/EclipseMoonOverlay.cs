@@ -24,6 +24,13 @@ public class EclipseMoonOverlay : MonoBehaviour
     public float pathDisplaySeconds = 8f;
     private float pathClearTime;
 
+    [Header("VR Interface")]
+    public bool showDesktopUI = true;
+
+    public IReadOnlyList<Vector2> EclipsePath => path;
+    public bool HasCurrentPoint => hasCurrentPoint;
+    public Vector2 CurrentPoint => currentPoint;
+    public bool IsAligned => wasAligned;
     void Update()
     {
         if (path.Count > 0 && Time.time >= pathClearTime)
@@ -148,6 +155,9 @@ public class EclipseMoonOverlay : MonoBehaviour
 
     void OnGUI()
     {
+        if (!showDesktopUI)
+            return;
+
         if (map == null || map.earthMap == null)
             return;
 
