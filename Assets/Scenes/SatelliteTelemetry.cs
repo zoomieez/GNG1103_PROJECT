@@ -14,6 +14,7 @@ public class SatelliteTelemetry : MonoBehaviour
     public SatelliteController satelliteController;
 
     [Header("Sidebar Settings")]
+    public bool showDesktopUI = true;
     public float panelWidth = 400f;
     public float slideSpeed = 12f;
     public int fontSize = 20;
@@ -283,6 +284,9 @@ public class SatelliteTelemetry : MonoBehaviour
 
     void OnGUI()
     {
+        if (!showDesktopUI)
+            return;
+
         if (dataManager == null ||
             satelliteController == null ||
             solarPanelDeployment == null)

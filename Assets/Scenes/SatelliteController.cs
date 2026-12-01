@@ -45,6 +45,18 @@ public class SatelliteController : MonoBehaviour
     public Transform earth;
     public Transform sun;
 
+    [Header("VR Camera Tracking")]
+    public bool useVRTracking = true;
+    public Transform xrOrigin;
+    public Camera xrCamera;
+    public float vrOrbitSpeed = 60f;
+    public float joystickDeadzone = 0.2f;
+
+    [Header("VR Diagnostics")]
+    public string activePerspective = "SATELLITE";
+    public string cameraTrackingStatus = "WAITING";
+    public float currentCameraDistance;
+
     [Header("Camera Settings")]
     public float satelliteCameraDistance = 100f;
     public float earthViewCameraDistance = 250f;
@@ -60,18 +72,16 @@ public class SatelliteController : MonoBehaviour
     public float maxPitch = 80f;
 
     private int cameraMode = 0;
-
-    // VR controller button tracking
     private bool previousAButton = false;
 
     private Vector3 earthCenter;
     public Vector3 EarthCenter => earthCenter;
+
     private float orbitAngle = 0f;
     private float cameraYaw = 0f;
     private float cameraPitch = 15f;
     private float originalFieldOfView;
 
-    // Camera transition variables
     private bool isTransitioning = false;
     private float transitionElapsed = 0f;
 
@@ -79,20 +89,52 @@ public class SatelliteController : MonoBehaviour
     private float transitionStartFOV;
 
     private Vector3 lastSatellitePosition;
+    private Vector3 lastCameraOffset;
 
     void Start()
     {
-        if (satelliteCamera == null)
-            satelliteCamera = Camera.main;
+        if (useVRTracking)
+        {
+            if (xrOrigin == null || xrCamera == null)
+            {
+                cameraTrackingStatus = "MISSING XR REFERENCES";
 
-        if (earth == null || satelliteCamera == null)
+                Debug.LogError(
+                    "Assign XR Origin and XR Camera in SatelliteController."
+                );
+
+                enabled = false;
+                return;
+            }
+
+            if (!xrCamera.transform.IsChildOf(xrOrigin))
+            {
+                cameraTrackingStatus = "INVALID XR HIERARCHY";
+
+                Debug.LogError(
+                    "XR Camera must be a child of XR Origin."
+                );
+
+                enabled = false;
+                return;
+            }
+        }
+        else
+        {
+            if (satelliteCamera == null)
+                satelliteCamera = Camera.main;
+        }
+
+        Camera activeCamera = GetActiveCamera();
+
+        if (earth == null || activeCamera == null)
         {
             Debug.LogError("Assign Earth and Main Camera!");
             enabled = false;
             return;
         }
 
-        originalFieldOfView = satelliteCamera.fieldOfView;
+        originalFieldOfView = activeCamera.fieldOfView;
 
         Renderer[] renderers =
             earth.GetComponentsInChildren<Renderer>();
@@ -102,7 +144,8 @@ public class SatelliteController : MonoBehaviour
 
         foreach (Renderer r in renderers)
         {
-            if (!r.enabled) continue;
+            if (!r.enabled)
+                continue;
 
             if (!found)
             {
@@ -119,32 +162,48 @@ public class SatelliteController : MonoBehaviour
             ? bounds.center
             : earth.position;
 
-        satelliteCamera.farClipPlane = 100000f;
+        activeCamera.farClipPlane = 100000f;
 
         earthRadiusUnits = earthRadiusOverride > 0f
             ? earthRadiusOverride
-            : Mathf.Max(bounds.extents.x, bounds.extents.y, bounds.extents.z);
+            : Mathf.Max(
+                bounds.extents.x,
+                bounds.extents.y,
+                bounds.extents.z
+            );
 
         if (useTelemetry)
         {
             if (dataManager == null || earthRadiusUnits <= 0f)
-                Debug.LogError("Assign Data Manager and verify Earth radius.");
+            {
+                Debug.LogError(
+                    "Assign Data Manager and verify Earth radius."
+                );
+            }
         }
         else
+        {
             UpdateOrbitPosition();
+        }
 
         lastSatellitePosition = transform.position;
 
         UpdateCamera();
     }
 
+    Camera GetActiveCamera()
+    {
+        return useVRTracking ? xrCamera : satelliteCamera;
+    }
+
     void Update()
     {
         if (useTelemetry)
+        {
             UpdateTelemetryMovement();
+        }
         else
         {
-            // Orbital speed controls
             if (Input.GetKeyDown(KeyCode.UpArrow))
             {
                 orbitSpeed = Mathf.Min(
@@ -166,7 +225,6 @@ public class SatelliteController : MonoBehaviour
 
             UpdateOrbitPosition();
 
-            // Manual debug movement
             if (allowManualMovement)
             {
                 Vector3 movement = Vector3.zero;
@@ -183,15 +241,17 @@ public class SatelliteController : MonoBehaviour
                     moveSpeed * Time.deltaTime;
             }
 
-            // Satellite rotation
             transform.Rotate(
                 rotationSpeed * Time.deltaTime,
                 Space.Self
             );
-
         }
 
-        // VR right controller
+        HandleCameraInput();
+    }
+
+    void HandleCameraInput()
+    {
         InputDevice rightController =
             InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
 
@@ -202,7 +262,6 @@ public class SatelliteController : MonoBehaviour
             out aButton
         );
 
-        // Switch camera using C key or VR A button
         if (Input.GetKeyDown(KeyCode.C) ||
             (aButton && !previousAButton))
         {
@@ -211,13 +270,12 @@ public class SatelliteController : MonoBehaviour
             );
         }
 
-        // Prevent repeated switching while holding A
         previousAButton = aButton;
 
-        // Free-roam mouse controls
-        if (cameraMode == 0 &&
-            !isTransitioning &&
-            Input.GetMouseButton(1))
+        if (cameraMode != 0 || isTransitioning)
+            return;
+
+        if (!useVRTracking && Input.GetMouseButton(1))
         {
             cameraYaw +=
                 Input.GetAxis("Mouse X") *
@@ -226,26 +284,58 @@ public class SatelliteController : MonoBehaviour
             cameraPitch -=
                 Input.GetAxis("Mouse Y") *
                 mouseSensitivity;
-
-            cameraPitch = Mathf.Clamp(
-                cameraPitch,
-                minPitch,
-                maxPitch
-            );
         }
+
+        if (useVRTracking)
+        {
+            Vector2 joystick;
+
+            if (rightController.TryGetFeatureValue(
+                CommonUsages.primary2DAxis,
+                out joystick))
+            {
+                if (Mathf.Abs(joystick.x) > joystickDeadzone)
+                {
+                    cameraYaw +=
+                        joystick.x *
+                        vrOrbitSpeed *
+                        Time.deltaTime;
+                }
+
+                if (Mathf.Abs(joystick.y) > joystickDeadzone)
+                {
+                    cameraPitch -=
+                        joystick.y *
+                        vrOrbitSpeed *
+                        Time.deltaTime;
+                }
+            }
+        }
+
+        cameraPitch = Mathf.Clamp(
+            cameraPitch,
+            minPitch,
+            maxPitch
+        );
     }
 
-    // ECI Z-up to Unity Y-up, using the same reflected basis
-    // for the spacecraft body. Quaternion vector part is axial.
     Vector3 ReadECI(JToken token)
     {
-        return new Vector3((float)token[0], (float)token[2], (float)token[1]);
+        return new Vector3(
+            (float)token[0],
+            (float)token[2],
+            (float)token[1]
+        );
     }
 
     Quaternion ReadAttitude(JToken q)
     {
-        return new Quaternion(-(float)q[0], -(float)q[2],
-            -(float)q[1], (float)q[3]).normalized;
+        return new Quaternion(
+            -(float)q[0],
+            -(float)q[2],
+            -(float)q[1],
+            (float)q[3]
+        ).normalized;
     }
 
     void UpdateTelemetryMovement()
@@ -254,58 +344,116 @@ public class SatelliteController : MonoBehaviour
             return;
 
         JObject frame = dataManager.LatestFrame;
-        if (frame == null) return;
+
+        if (frame == null)
+            return;
 
         float now = Time.realtimeSinceStartup;
         int sequence = (int)frame["seq"];
+
         if (sequence != appliedSequence)
         {
-            physicalEarthRadius = (float)frame.SelectToken("earth.radius_km");
-            unitsPerKm = earthRadiusUnits / physicalEarthRadius;
-            Vector3 nextPosition = earthCenter + unitsPerKm *
+            physicalEarthRadius =
+                (float)frame.SelectToken("earth.radius_km");
+
+            unitsPerKm =
+                earthRadiusUnits / physicalEarthRadius;
+
+            Vector3 nextPosition =
+                earthCenter + unitsPerKm *
                 ReadECI(frame.SelectToken("orbit.pos_eci_km"));
-            Quaternion nextRotation = ReadAttitude(
-                frame.SelectToken("attitude.q_body_to_eci")) *
+
+            Quaternion nextRotation =
+                ReadAttitude(
+                    frame.SelectToken("attitude.q_body_to_eci")
+                ) *
                 Quaternion.Euler(modelRotationOffset);
+
             float nextMet = (float)frame["met_s"];
 
-            // On first frame or after a stale gap, resynchronize directly.
-            if (!hasTelemetry || now - previousArrival > dataManager.staleThreshold)
+            if (!hasTelemetry ||
+                now - previousArrival > dataManager.staleThreshold)
             {
-                transform.SetPositionAndRotation(nextPosition, nextRotation);
+                transform.SetPositionAndRotation(
+                    nextPosition,
+                    nextRotation
+                );
+
                 renderedMissionTime = nextMet;
                 hasTelemetry = true;
             }
+
             startPosition = transform.position;
             startRotation = transform.rotation;
             startMet = renderedMissionTime;
+
             targetPosition = nextPosition;
             targetRotation = nextRotation;
             targetMet = nextMet;
-            blendDuration = appliedSequence < 0 ? initialBlendSeconds :
-                Mathf.Clamp(now - previousArrival, 0.01f, dataManager.staleThreshold);
+
+            blendDuration = appliedSequence < 0
+                ? initialBlendSeconds
+                : Mathf.Clamp(
+                    now - previousArrival,
+                    0.01f,
+                    dataManager.staleThreshold
+                );
+
             blendStart = now;
             previousArrival = now;
             appliedSequence = sequence;
         }
 
-        // No extrapolation: finish the last accepted segment, then hold.
-        float t = dataManager.isStale || dataManager.playbackFinished ? 1f :
-            Mathf.Clamp01((now - blendStart) / Mathf.Max(0.01f, blendDuration));
-        Vector3 referencePosition = Vector3.Lerp(startPosition, targetPosition, t);
-        Quaternion referenceRotation = Quaternion.Slerp(startRotation, targetRotation, t);
-        transform.SetPositionAndRotation(referencePosition, referenceRotation);
-        renderedMissionTime = Mathf.Lerp(startMet, targetMet, t);
-        renderedAltitudeKm = (transform.position - earthCenter).magnitude /
+        float t =
+            dataManager.isStale || dataManager.playbackFinished
+            ? 1f
+            : Mathf.Clamp01(
+                (now - blendStart) /
+                Mathf.Max(0.01f, blendDuration)
+            );
+
+        Vector3 referencePosition =
+            Vector3.Lerp(
+                startPosition,
+                targetPosition,
+                t
+            );
+
+        Quaternion referenceRotation =
+            Quaternion.Slerp(
+                startRotation,
+                targetRotation,
+                t
+            );
+
+        transform.SetPositionAndRotation(
+            referencePosition,
+            referenceRotation
+        );
+
+        renderedMissionTime =
+            Mathf.Lerp(startMet, targetMet, t);
+
+        renderedAltitudeKm =
+            (transform.position - earthCenter).magnitude /
             unitsPerKm - physicalEarthRadius;
-        attitudeErrorDegrees = Quaternion.Angle(transform.rotation, referenceRotation);
-        latestFrameDifferenceDegrees = Quaternion.Angle(transform.rotation, targetRotation);
+
+        attitudeErrorDegrees =
+            Quaternion.Angle(
+                transform.rotation,
+                referenceRotation
+            );
+
+        latestFrameDifferenceDegrees =
+            Quaternion.Angle(
+                transform.rotation,
+                targetRotation
+            );
     }
 
     void UpdateOrbitPosition()
     {
-        float radians =
-            orbitAngle * Mathf.Deg2Rad;
+        float radians = orbitAngle * Mathf.Deg2Rad;
 
         Vector3 orbitPosition = new Vector3(
             Mathf.Cos(radians) * orbitRadius,
@@ -315,23 +463,39 @@ public class SatelliteController : MonoBehaviour
 
         Quaternion inclination =
             Quaternion.Euler(
-                orbitInclination, 0f, 0f
+                orbitInclination,
+                0f,
+                0f
             );
 
         transform.position =
             earthCenter + inclination * orbitPosition;
     }
 
+    public void SwitchPerspective()
+    {
+        BeginCameraTransition(
+            (cameraMode + 1) % 3
+        );
+    }
+
     void BeginCameraTransition(int newMode)
     {
-        // Capture current camera position
-        transitionStartOffset =
-            satelliteCamera.transform.position -
-            lastSatellitePosition;
+        Camera activeCamera = GetActiveCamera();
 
-        // Capture current field of view
-        transitionStartFOV =
-            satelliteCamera.fieldOfView;
+        if (activeCamera == null)
+            return;
+
+        transitionStartOffset = lastCameraOffset;
+
+        if (transitionStartOffset.sqrMagnitude < 0.001f)
+        {
+            transitionStartOffset =
+                activeCamera.transform.position -
+                lastSatellitePosition;
+        }
+
+        transitionStartFOV = activeCamera.fieldOfView;
 
         cameraMode = newMode;
 
@@ -343,8 +507,7 @@ public class SatelliteController : MonoBehaviour
     {
         UpdateCamera();
 
-        lastSatellitePosition =
-            transform.position;
+        lastSatellitePosition = transform.position;
     }
 
     void GetTargetCamera(
@@ -362,7 +525,8 @@ public class SatelliteController : MonoBehaviour
 
         if (cameraMode == 1)
         {
-            // EARTH VIEW
+            activePerspective = "EARTH FIXED";
+
             targetOffset =
                 outward * earthViewCameraDistance;
 
@@ -370,10 +534,10 @@ public class SatelliteController : MonoBehaviour
         }
         else if (cameraMode == 2 && sun != null)
         {
-            // SUN VIEW
+            activePerspective = "SUN FIXED";
+
             Vector3 towardSun =
-                (sun.position -
-                transform.position).normalized;
+                (sun.position - transform.position).normalized;
 
             Vector3 sideways =
                 Vector3.Cross(
@@ -395,8 +559,9 @@ public class SatelliteController : MonoBehaviour
         }
         else
         {
-            // FREE-ROAM SATELLITE VIEW
-            Quaternion mouseRotation =
+            activePerspective = "SATELLITE";
+
+            Quaternion orbitRotation =
                 Quaternion.Euler(
                     cameraPitch,
                     cameraYaw,
@@ -404,11 +569,10 @@ public class SatelliteController : MonoBehaviour
                 );
 
             Vector3 cameraDirection =
-                mouseRotation * outward;
+                orbitRotation * outward;
 
             targetOffset =
-                cameraDirection *
-                satelliteCameraDistance;
+                cameraDirection * satelliteCameraDistance;
 
             targetFOV = originalFieldOfView;
         }
@@ -416,7 +580,9 @@ public class SatelliteController : MonoBehaviour
 
     void UpdateCamera()
     {
-        if (satelliteCamera == null)
+        Camera activeCamera = GetActiveCamera();
+
+        if (activeCamera == null)
             return;
 
         Vector3 targetOffset;
@@ -439,7 +605,6 @@ public class SatelliteController : MonoBehaviour
                 Mathf.Max(0.01f, transitionDuration)
             );
 
-            // Smooth acceleration and deceleration
             float smoothT =
                 t * t * (3f - 2f * t);
 
@@ -449,7 +614,6 @@ public class SatelliteController : MonoBehaviour
             Vector3 targetDirection =
                 targetOffset.normalized;
 
-            // Travel around the satellite
             Vector3 blendedDirection =
                 Vector3.Slerp(
                     startDirection,
@@ -457,7 +621,6 @@ public class SatelliteController : MonoBehaviour
                     smoothT
                 ).normalized;
 
-            // Smoothly adjust camera distance
             float blendedDistance =
                 Mathf.Lerp(
                     transitionStartOffset.magnitude,
@@ -468,12 +631,12 @@ public class SatelliteController : MonoBehaviour
             currentOffset =
                 blendedDirection * blendedDistance;
 
-            // Smoothly adjust field of view
-            currentFOV = Mathf.Lerp(
-                transitionStartFOV,
-                targetFOV,
-                smoothT
-            );
+            currentFOV =
+                Mathf.Lerp(
+                    transitionStartFOV,
+                    targetFOV,
+                    smoothT
+                );
 
             if (t >= 1f)
             {
@@ -489,17 +652,65 @@ public class SatelliteController : MonoBehaviour
             currentFOV = targetFOV;
         }
 
-        // Apply camera position
-        satelliteCamera.transform.position =
+        lastCameraOffset = currentOffset;
+
+        Vector3 desiredPosition =
             transform.position + currentOffset;
 
-        // Keep the satellite centered
-        satelliteCamera.transform.LookAt(
-            transform.position,
-            Vector3.up
+        Vector3 lookDirection =
+            transform.position - desiredPosition;
+
+        if (lookDirection.sqrMagnitude < 0.001f)
+            return;
+
+        Quaternion desiredRotation =
+            Quaternion.LookRotation(
+                lookDirection.normalized,
+                Vector3.up
+            );
+
+        if (useVRTracking)
+        {
+            UpdateVRRig(
+                desiredPosition,
+                desiredRotation
+            );
+        }
+        else
+        {
+            satelliteCamera.transform.SetPositionAndRotation(
+                desiredPosition,
+                desiredRotation
+            );
+
+            satelliteCamera.fieldOfView = currentFOV;
+
+            cameraTrackingStatus = "DESKTOP TRACKING";
+        }
+
+        currentCameraDistance =
+            Vector3.Distance(
+                activeCamera.transform.position,
+                transform.position
+            );
+    }
+
+    void UpdateVRRig(
+        Vector3 desiredPosition,
+        Quaternion desiredRotation
+    )
+    {
+        if (xrOrigin == null || xrCamera == null)
+            return;
+
+        // Move the tracking origin, not the tracked camera.
+        // The headset retains independent local tracking.
+
+        xrOrigin.SetPositionAndRotation(
+            desiredPosition,
+            desiredRotation
         );
 
-        satelliteCamera.fieldOfView =
-            currentFOV;
+        cameraTrackingStatus = "XR ORIGIN TRACKING";
     }
 }
