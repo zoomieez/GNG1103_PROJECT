@@ -1138,6 +1138,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuController
   simulationSceneName: SampleScene
+  defaultFile: sample_vr_frames.ndjson
+  panelWidth: 550
+  panelHeight: 155
+  margin: 25
+  selectedFile: 
+  selectedFilePath: 
+  fileStatus: 
+  fileReady: 0
+  availableFileCount: 0
+  importedFileCount: 0
+  importedFilesDirectory: 
 --- !u!4 &1186285225
 Transform:
   m_ObjectHideFlags: 0

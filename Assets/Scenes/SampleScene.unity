@@ -1268,7 +1268,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TelemetryStressTester
   sourceFile: sample_vr_frames.ndjson
   outputFile: random_stress_frames.ndjson
-  corruptionPercentage: 0
+  corruptionPercentage: 49
   randomSeed: 42
   invalidJSON: 1
   missingFields: 1
@@ -1279,16 +1279,16 @@ MonoBehaviour:
   outdatedTimestamp: 1
   invalidDeployment: 1
   invalidSunDirection: 1
-  enableCorruptionBurst: 1
+  enableCorruptionBurst: 0
   burstStartSequence: 200
   burstLength: 30
   totalFrames: 1134
-  corruptedFrames: 30
-  expectedAcceptedFrames: 1104
-  expectedRejectedFrames: 30
-  expectedDroppedFrames: 30
-  longestCorruptionBurst: 30
-  actualCorruptionPercentage: 2.6455026
+  corruptedFrames: 556
+  expectedAcceptedFrames: 578
+  expectedRejectedFrames: 556
+  expectedDroppedFrames: 556
+  longestCorruptionBurst: 9
+  actualCorruptionPercentage: 49.029984
   generationStatus: SUCCESS
 --- !u!1 &945591659
 GameObject:
@@ -2681,6 +2681,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2106942017}
   - component: {fileID: 2106942018}
+  - component: {fileID: 2106942019}
   m_Layer: 0
   m_Name: SatelliteDataManager
   m_TagString: Untagged
@@ -2746,6 +2747,21 @@ MonoBehaviour:
   altitudeKm: 0
   latitude: 0
   longitude: 0
+--- !u!114 &2106942019
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2106942016}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43074be59b82ec24686f2033b8f5d7eb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MissionFileLoader
+  dataManager: {fileID: 0}
+  loadedMissionFile: 
+  menuSelectionApplied: 0
 --- !u!1001 &2094232466871607905
 PrefabInstance:
   m_ObjectHideFlags: 0
