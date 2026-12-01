@@ -26,6 +26,7 @@ public class VRSettingsControls : MonoBehaviour
     private int selectedIndex;
     private bool previousA;
     private bool previousB;
+    private bool previousRightStickClick;
     private bool navigationLocked;
     private bool adjustmentLocked;
     private bool wasOpen;
@@ -79,6 +80,7 @@ public class VRSettingsControls : MonoBehaviour
 
         bool a = false;
         bool b = false;
+        bool rightStickClick = false;
 
         Vector2 leftStick = Vector2.zero;
         Vector2 rightStick = Vector2.zero;
@@ -99,6 +101,10 @@ public class VRSettingsControls : MonoBehaviour
                 CommonUsages.primaryButton,
                 out a
             );
+            right.TryGetFeatureValue(
+                CommonUsages.primary2DAxisClick,
+                out rightStickClick
+);
 
             right.TryGetFeatureValue(
                 CommonUsages.secondaryButton,
@@ -109,8 +115,28 @@ public class VRSettingsControls : MonoBehaviour
         bool aPressed = a && !previousA;
         bool bPressed = b && !previousB;
 
+        bool settingsPressed =
+            rightStickClick && !previousRightStickClick;
+
         previousA = a;
         previousB = b;
+        previousRightStickClick = rightStickClick;
+
+        if (settingsPressed)
+        {
+            blockedFrame = Time.frameCount;
+
+            if (menu.showMenu)
+            {
+                menu.HandleBack();
+            }
+            else
+            {
+                menu.OpenMenu();
+            }
+
+            return;
+        }
 
         if (!menu.showMenu)
         {

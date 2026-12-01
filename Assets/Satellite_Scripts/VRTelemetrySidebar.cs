@@ -14,6 +14,7 @@ public class VRTelemetrySidebar : MonoBehaviour
     [Header("Sidebar Settings")]
     public float panelWidth = 540f;
     public float panelHeight = 850f;
+    public float horizontalOffset = 0f;
     public float slideSpeed = 12f;
     public float updateInterval = 0.1f;
     public bool startOpen = false;
@@ -818,7 +819,10 @@ public class VRTelemetrySidebar : MonoBehaviour
     void UpdatePanelPosition()
     {
         float closedX = 20f - panelWidth;
-        float openX = 20f;
+
+        float openX =
+            (root.rect.width - panelWidth) / 2f
+            + horizontalOffset;
 
         float x = Mathf.Lerp(
             closedX,
