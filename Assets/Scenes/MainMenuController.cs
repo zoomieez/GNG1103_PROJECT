@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.XR;
+using TMPro;
 using System;
 using System.IO;
 using System.Linq;
@@ -8,6 +10,19 @@ using Newtonsoft.Json.Linq;
 
 public class MainMenuController : MonoBehaviour
 {
+    [Header("VR Menu Settings")]
+    public bool showDesktopUI = false;
+    public bool enableVRControls = true;
+    public bool swapControllers = true;
+
+    public GameObject instructionsPanel;
+    public TMP_Text missionFileText;
+
+    private bool previousX;
+    private bool previousY;
+    private bool previousA;
+    private bool previousB;
+
     [Header("Scene Settings")]
     public string simulationSceneName = "SampleScene";
 
@@ -56,7 +71,147 @@ public class MainMenuController : MonoBehaviour
 
         selectedFile = defaultFile;
 
+        if (instructionsPanel != null)
+            instructionsPanel.SetActive(false);
+
         RefreshFiles();
+        UpdateMissionFileText();
+    }
+
+    void Update()
+    {
+        UpdateMissionFileText();
+
+        if (!enableVRControls)
+            return;
+
+        InputDevice left = InputDevices.GetDeviceAtXRNode(
+            swapControllers
+                ? XRNode.RightHand
+                : XRNode.LeftHand
+        );
+
+        InputDevice right = InputDevices.GetDeviceAtXRNode(
+            swapControllers
+                ? XRNode.LeftHand
+                : XRNode.RightHand
+        );
+
+        bool x = false;
+        bool y = false;
+        bool a = false;
+        bool b = false;
+
+        left.TryGetFeatureValue(
+            CommonUsages.primaryButton, out x);
+
+        left.TryGetFeatureValue(
+            CommonUsages.secondaryButton, out y);
+
+        right.TryGetFeatureValue(
+            CommonUsages.primaryButton, out a);
+
+        right.TryGetFeatureValue(
+            CommonUsages.secondaryButton, out b);
+
+        bool xPressed = x && !previousX;
+        bool yPressed = y && !previousY;
+        bool aPressed = a && !previousA;
+        bool bPressed = b && !previousB;
+
+        previousX = x;
+        previousY = y;
+        previousA = a;
+        previousB = b;
+
+        if (yPressed)
+        {
+            ToggleInstructions();
+            return;
+        }
+
+        if (instructionsPanel != null &&
+            instructionsPanel.activeSelf)
+        {
+            return;
+        }
+
+        if (aPressed)
+            PreviousFile();
+
+        if (bPressed)
+            NextFile();
+
+        if (xPressed)
+            StartSimulation();
+    }
+
+    // ==========================================
+    // INSTRUCTIONS
+    // ==========================================
+
+    public void ToggleInstructions()
+    {
+        if (instructionsPanel == null)
+            return;
+
+        instructionsPanel.SetActive(
+            !instructionsPanel.activeSelf
+        );
+    }
+
+    public void OpenInstructions()
+    {
+        if (instructionsPanel != null)
+            instructionsPanel.SetActive(true);
+    }
+
+    public void CloseInstructions()
+    {
+        if (instructionsPanel != null)
+            instructionsPanel.SetActive(false);
+    }
+
+    // ==========================================
+    // VR MISSION FILE DISPLAY
+    // ==========================================
+
+    void UpdateMissionFileText()
+    {
+        if (missionFileText == null)
+            return;
+
+        bool instructionsOpen =
+            instructionsPanel != null &&
+            instructionsPanel.activeSelf;
+
+        missionFileText.gameObject.SetActive(
+            !instructionsOpen
+        );
+
+        string counter = missionFiles.Length > 0
+            ? "File " + (selectedIndex + 1) +
+              " of " + missionFiles.Length
+            : "0 files available";
+
+        string fileName =
+            string.IsNullOrEmpty(selectedFile)
+                ? "No file selected"
+                : selectedFile;
+
+        string statusColor = fileReady
+            ? "#8CFFB3"
+            : "#FF6666";
+
+        missionFileText.text =
+            "<color=#79BFFF><b>MISSION TELEMETRY FILE</b></color>\n\n" +
+            fileName + "\n" +
+            "<color=" + statusColor + ">" +
+            fileStatus + "</color>\n" +
+            counter + "\n\n" +
+            "<color=#B8CDE0>A / B: Change mission file</color>";
+
+        missionFileText.color = Color.white;
     }
 
     // ==========================================
@@ -200,6 +355,7 @@ public class MainMenuController : MonoBehaviour
         );
 
         ValidateSelectedFile();
+        UpdateMissionFileText();
     }
 
     // ==========================================
@@ -217,7 +373,6 @@ public class MainMenuController : MonoBehaviour
                     Application.streamingAssetsPath
                 );
 
-            // User cancelled the file browser.
             if (string.IsNullOrWhiteSpace(sourcePath))
                 return;
 
@@ -243,8 +398,6 @@ public class MainMenuController : MonoBehaviour
                 importedFilesDirectory
             );
 
-            // Check if the selected file is already
-            // available in our mission file list.
             RefreshFiles();
 
             int existingIndex = Array.FindIndex(
@@ -414,7 +567,8 @@ public class MainMenuController : MonoBehaviour
                     frame["deploy"] == null ||
                     frame["mission"] == null)
                 {
-                    message = "Required telemetry fields missing";
+                    message =
+                        "Required telemetry fields missing";
 
                     return false;
                 }
@@ -428,7 +582,8 @@ public class MainMenuController : MonoBehaviour
         }
         catch (Exception e)
         {
-            message = "Invalid or unreadable NDJSON file";
+            message =
+                "Invalid or unreadable NDJSON file";
 
             Debug.LogWarning(e.Message);
         }
@@ -522,11 +677,14 @@ public class MainMenuController : MonoBehaviour
     }
 
     // ==========================================
-    // MISSION FILE PANEL
+    // OPTIONAL DESKTOP MISSION FILE PANEL
     // ==========================================
 
     void OnGUI()
     {
+        if (!showDesktopUI)
+            return;
+
         if (titleStyle == null)
             CreateStyles();
 
