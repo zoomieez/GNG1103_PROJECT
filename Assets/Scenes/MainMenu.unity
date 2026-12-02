@@ -487,10 +487,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 1734338655}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 40}
-  m_SizeDelta: {x: 1600, y: 850}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 45}
+  m_SizeDelta: {x: -120, y: -190}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &345622495
 MonoBehaviour:
@@ -512,56 +512,32 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '
+  m_text: '<b>EOSAT-1 | SIMULATION CONTROLS</b>
 
-    <align="center"><size=58><b>EOSAT-1 | SIMULATION INSTRUCTIONS</b></size></align>
-
-
-    <color=#79BFFF><size=38><b>MISSION PURPOSE</b></size></color>
-
-    This immersive virtual reality simulation allows users to observe and monitor EOSAT-1 through satellite telemetry, orbital tracking, environmental visualization and live onboard camera imagery.
+    Look around to find telemetry, the ground track and the onboard camera.
 
 
-    <color=#79BFFF><size=38><b>LEFT CONTROLLER</b></size></color>
+    <b>LEFT CONTROLLER</b>
 
-    <b>X:</b> Cycle satellite perspectives
+    X: Change satellite view     Y: Toggle camera feed
 
-    <b>Y:</b> Toggle onboard camera feed
+    Stick: Orbit the satellite     Grip: Zoom in on the map
 
-    <b>Joystick:</b> Orbit around the satellite
-
-    <b>Grip:</b> Zoom in on the ground track
-
-    <b>Joystick Click:</b> Open or close settings
+    Press stick: Open or close settings
 
 
-    <color=#79BFFF><size=38><b>RIGHT CONTROLLER</b></size></color>
+    <b>RIGHT CONTROLLER</b>
 
-    <b>A:</b> Open or close telemetry panel
+    A: Toggle telemetry     B: Toggle ground track
 
-    <b>B:</b> Toggle ground track map
-
-    <b>Joystick:</b> Navigate telemetry pages
-
-    <b>Grip:</b> Zoom out on the ground track
+    Stick: Browse telemetry pages     Grip: Zoom out on the map
 
 
-    <color=#79BFFF><size=38><b>SETTINGS NAVIGATION</b></size></color>
+    <b>IN SETTINGS</b>
 
-    <b>Right Joystick:</b> Navigate settings
+    Right stick: Navigate     Left stick: Adjust value
 
-    <b>Left Joystick:</b> Adjust selected values
-
-    <b>X:</b> Select or confirm
-
-    <b>Y:</b> Go back or close settings
-
-
-    <color=#79BFFF><size=38><b>SPATIAL INTERFACES</b></size></color>
-
-    Turn your head to observe the independent telemetry, ground track and onboard camera panels positioned around your observation area.
-
-'
+    X: Confirm     Y: Go back'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -1466,7 +1442,7 @@ MonoBehaviour:
           m_IntArgument: 0
           m_FloatArgument: 0
           m_StringArgument: 
-          m_BoolArgument: 0
+          m_BoolArgument: 1
         m_CallState: 2
 --- !u!114 &874616082
 MonoBehaviour:
@@ -2074,7 +2050,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: New Text
+  m_text: new text
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -2206,7 +2182,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.043137256, g: 0.09019608, b: 0.15294118, a: 0.392}
+  m_Color: {r: 0.0627451, g: 0.09411765, b: 0.18431373, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
