@@ -22,6 +22,7 @@ public class MainMenuController : MonoBehaviour
     private bool previousY;
     private bool previousA;
     private bool previousB;
+    private bool fileJoystickLocked = false;
 
     [Header("Scene Settings")]
     public string simulationSceneName = "SampleScene";
@@ -85,28 +86,13 @@ public class MainMenuController : MonoBehaviour
         if (!enableVRControls)
             return;
 
-        InputDevice left = InputDevices.GetDeviceAtXRNode(
-            swapControllers
-                ? XRNode.RightHand
-                : XRNode.LeftHand
-        );
-
         InputDevice right = InputDevices.GetDeviceAtXRNode(
-            swapControllers
-                ? XRNode.LeftHand
-                : XRNode.RightHand
+            XRNode.RightHand
         );
 
-        bool x = false;
-        bool y = false;
         bool a = false;
         bool b = false;
-
-        left.TryGetFeatureValue(
-            CommonUsages.primaryButton, out x);
-
-        left.TryGetFeatureValue(
-            CommonUsages.secondaryButton, out y);
+        Vector2 joystick = Vector2.zero;
 
         right.TryGetFeatureValue(
             CommonUsages.primaryButton, out a);
@@ -114,17 +100,16 @@ public class MainMenuController : MonoBehaviour
         right.TryGetFeatureValue(
             CommonUsages.secondaryButton, out b);
 
-        bool xPressed = x && !previousX;
-        bool yPressed = y && !previousY;
+        right.TryGetFeatureValue(
+            CommonUsages.primary2DAxis, out joystick);
+
         bool aPressed = a && !previousA;
         bool bPressed = b && !previousB;
 
-        previousX = x;
-        previousY = y;
         previousA = a;
         previousB = b;
 
-        if (yPressed)
+        if (bPressed)
         {
             ToggleInstructions();
             return;
@@ -132,17 +117,38 @@ public class MainMenuController : MonoBehaviour
 
         if (instructionsPanel != null &&
             instructionsPanel.activeSelf)
-        {
             return;
+
+        if (Mathf.Abs(joystick.x) < 0.25f)
+            fileJoystickLocked = false;
+
+        if (!fileJoystickLocked)
+        {
+            if (joystick.x > 0.65f)
+            {
+                NextFile();
+                fileJoystickLocked = true;
+            }
+            else if (joystick.x < -0.65f)
+            {
+                PreviousFile();
+                fileJoystickLocked = true;
+            }
         }
 
-        if (aPressed)
+        if (Input.GetKeyDown(KeyCode.LeftArrow))
             PreviousFile();
 
-        if (bPressed)
+        if (Input.GetKeyDown(KeyCode.RightArrow))
             NextFile();
 
-        if (xPressed)
+        if (Input.GetKeyDown(KeyCode.F))
+            BrowseMissionFile();
+
+        if (Input.GetKeyDown(KeyCode.R))
+            RefreshFiles();
+
+        if (aPressed)
             StartSimulation();
     }
 
@@ -209,7 +215,8 @@ public class MainMenuController : MonoBehaviour
             "<color=" + statusColor + ">" +
             fileStatus + "</color>\n" +
             counter + "\n\n" +
-            "<color=#B8CDE0>A / B: Change mission file</color>";
+            "<color=#B8CDE0>Right joystick: Change file\n" +
+            "A: Start | B: Instructions</color>";
 
         missionFileText.color = Color.white;
     }

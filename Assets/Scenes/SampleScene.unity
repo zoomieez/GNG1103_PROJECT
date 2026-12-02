@@ -2027,7 +2027,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TelemetryStressTester
   sourceFile: sample_vr_frames.ndjson
   outputFile: random_stress_frames.ndjson
-  corruptionPercentage: 49
+  corruptionPercentage: 50
   randomSeed: 42
   invalidJSON: 1
   missingFields: 1
@@ -2042,12 +2042,12 @@ MonoBehaviour:
   burstStartSequence: 200
   burstLength: 30
   totalFrames: 1134
-  corruptedFrames: 556
-  expectedAcceptedFrames: 578
-  expectedRejectedFrames: 556
-  expectedDroppedFrames: 556
+  corruptedFrames: 567
+  expectedAcceptedFrames: 567
+  expectedRejectedFrames: 567
+  expectedDroppedFrames: 567
   longestCorruptionBurst: 9
-  actualCorruptionPercentage: 49.029984
+  actualCorruptionPercentage: 50
   generationStatus: SUCCESS
 --- !u!1 &945591659
 GameObject:
